@@ -1,5 +1,6 @@
 import Foundation
 import HealthKit
+import OSLog
 import TemperCore
 
 /// What the Watch reads of its Health permission. It never asks: the iPhone's Settings asks once, and the Watch shares
@@ -38,18 +39,31 @@ enum WatchHealth {
         return ZoneInputs(dateOfBirth: dateOfBirth, restingHeartRate: resting)
     }
 
-    /// The number of heart-rate readings that started at or after `start`, for ``OtherWorkout``. A read that isn't
-    /// allowed or fails counts none, so the Watch starts its session as it would without the check.
+    /// The number of heart-rate readings taken at or after `start`, for ``OtherWorkout``. A read that isn't allowed or
+    /// fails counts none, so the Watch starts its session as it would without the check.
+    ///
+    /// A workout saves heart rate as series: one sample holds many readings and can span minutes, starting before
+    /// `start`. So the count goes through every reading of each sample that overlaps the window, not the samples.
     static func heartRateReadings(since start: Date) async -> Int {
-        let recent = HKSampleQueryDescriptor(
-            predicates: [
-                .quantitySample(
-                    type: HKQuantityType(.heartRate),
-                    predicate: HKQuery.predicateForSamples(withStart: start, end: nil, options: .strictStartDate))
-            ],
-            sortDescriptors: [])
-        return (try? await recent.result(for: store).count) ?? 0
+        let readings = HKQuantitySeriesSampleQueryDescriptor(
+            predicate: .quantitySample(
+                type: HKQuantityType(.heartRate),
+                predicate: HKQuery.predicateForSamples(withStart: start, end: nil)))
+        var count = 0
+        do {
+            for try await reading in readings.results(for: store) where reading.dateInterval.start >= start {
+                count += 1
+            }
+        } catch {
+            // What was counted before the failure still counts.
+            log.error("Heart-rate readings failed: \(error.localizedDescription, privacy: .public)")
+        }
+        // The pace has only been reasoned out, so this shows on the devices what the check saw.
+        log.info("Heart-rate readings since \(start, privacy: .public): \(count, privacy: .public)")
+        return count
     }
+
+    private static let log = Logger(subsystem: "Temper", category: "OtherWorkout")
 }
 
 extension HKUnit {

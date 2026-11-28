@@ -11,6 +11,8 @@ No API reports another app's session either. When the iPhone opens the Watch at 
 ## Consequences
 
 - With another app's workout running, the Watch shows no Phase, heart rate or Zones, and doesn't tap the wrist. The iPhone's Live Activity still shows in the Watch's Smart Stack.
+- A workout saves heart rate as series, one sample holding many readings, so the check counts readings, not samples. The first version counted samples that started in the last minute, which missed Apple Workout.
+- Each check logs its count under subsystem `Temper`, category `OtherWorkout`, which Console shows from the paired Watch.
 - The check is a guess from the pace of readings, and has not been run on a device. If Apple Workout saves its readings in batches, the Watch misses it and ends it as before. A workout ended less than a minute before Start can still look like it's running, so that Workout runs without the Watch. The device check should start Temper with Apple Workout running, and again just after ending it.
 - Starting Apple Workout during a Temper Workout still ends Temper's session, as before. The Watch can't stop that.
 - The check reads heart rate, which Temper already asks for. Without that grant it counts nothing, and the Watch starts its session as before.
