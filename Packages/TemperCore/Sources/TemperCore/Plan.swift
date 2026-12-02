@@ -30,6 +30,9 @@ public nonisolated struct Plan: Equatable, Sendable {
     /// Whether a Rest long enough says "10 seconds" before it ends.
     public var warnsBeforeRestEnds: Bool
 
+    // Set by built-in setup, never inferred from a Plan's Blocks or Health activity.
+    var keepsIntervalsPresentation = false
+
     public init(activity: ActivityType, blocks: [Block], warnsBeforeRestEnds: Bool = false) {
         self.activity = activity
         self.blocks = blocks
@@ -101,12 +104,14 @@ public nonisolated struct Plan: Equatable, Sendable {
                 }
             }
         }
-        return Workout(
+        var workout = Workout(
             phases: phases,
             repeatingRound: repeatingRound,
             warnsBeforeRestEnds: warnsBeforeRestEnds,
             countsDown: true
         )
+        workout.keepsIntervalsPresentation = keepsIntervalsPresentation && workout.hasOpenPhase
+        return workout
     }
 }
 

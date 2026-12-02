@@ -159,7 +159,7 @@ extension RunningDisplay {
     /// offer Pause or Resume.
     nonisolated var capsule: WatchPhase.Capsule {
         if doneButton == .enabled { return .done }
-        if workout.usesRoundsPresentation { return .doneDimmed }
+        if workout.usesOpenWorkoutPresentation { return .doneDimmed }
         return snapshot.isPaused ? .resume : .pause
     }
 }

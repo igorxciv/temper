@@ -102,7 +102,8 @@ public nonisolated struct Workout: Equatable, Sendable {
     // Built-in Intervals keeps its controls, Round line and total even when Rest waits for Done.
     var keepsIntervalsPresentation = false
 
-    var usesRoundsPresentation: Bool {
+    // Open Workouts share a Rounds summary, a Done-first Watch capsule and a shorter Lock Screen line.
+    var usesOpenWorkoutPresentation: Bool {
         !keepsIntervalsPresentation && hasOpenPhase
     }
 

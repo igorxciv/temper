@@ -66,7 +66,7 @@ struct SetupScreen: View {
                         // Start keeps its place on the iPhone SE at the largest sizes.
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
-                StartButton(workout: workout) {
+                StartButton(estimate: workout.startEstimate) {
                     start(workoutType, workout)
                 }
             }

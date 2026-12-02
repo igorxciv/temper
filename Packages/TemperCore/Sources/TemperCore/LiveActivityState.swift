@@ -182,7 +182,7 @@ extension RunningDisplay {
 
     /// The running screen's line, shortened to the Round in Open Rounds and open Plans.
     private nonisolated var liveLineText: (text: String, spoken: String) {
-        if workout.usesRoundsPresentation, !snapshot.isPaused, let round = snapshot.phase?.round {
+        if workout.usesOpenWorkoutPresentation, !snapshot.isPaused, let round = snapshot.phase?.round {
             return ("Round \(round)", "Round \(round)")
         }
         return lineText

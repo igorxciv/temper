@@ -9,7 +9,7 @@ public nonisolated enum Completion: Codable, Hashable, Sendable {
 extension RunningDisplay {
     /// The complete screen once the Workout has ended, or `nil` while it runs and after a Stop that returns to setup.
     public nonisolated var completion: Completion? {
-        switch (workout.usesRoundsPresentation, snapshot.progress) {
+        switch (workout.usesOpenWorkoutPresentation, snapshot.progress) {
         case (true, .stopped(let record)), (true, .finished(let record)):
             .rounds(RoundsSummary(record: record))
         case (false, .finished(let record)):

@@ -53,6 +53,10 @@ public nonisolated enum WorkoutType: String, CaseIterable, Codable, Hashable, Id
     /// Whether setup lets the owner choose Open instead of a Rest duration.
     public var offersOpenRest: Bool { self == .intervals || self == .openRounds }
 
+    func restLength(from settings: WorkoutSettings) -> Phase.Length {
+        offersOpenRest && settings.restIsOpen ? .open : .set(settings.rest)
+    }
+
     /// The Rounds amount that means Rounds repeat until Stop, which only Open Rounds offers.
     public static let roundsUntilStop = 0
 
@@ -102,16 +106,18 @@ public nonisolated enum WorkoutType: String, CaseIterable, Codable, Hashable, Id
         let prepare = Self.leavingOutOff([PlannedPhase(kind: .prepare, duration: settings.prepare)])
             .map(Plan.Block.phase)
         let activity = ActivityType(self)
-        let rest = PlannedPhase(kind: .rest, length: settings.restIsOpen ? .open : .set(settings.rest))
+        let rest = PlannedPhase(kind: .rest, length: restLength(from: settings))
         switch self {
         case .intervals:
             let round = [PlannedPhase(kind: .work, duration: settings.work), rest]
             let cooldown = Self.leavingOutOff([PlannedPhase(kind: .cooldown, duration: settings.cooldown)])
                 .map(Plan.Block.phase)
-            return Plan(
+            var plan = Plan(
                 activity: activity,
                 blocks: prepare + [.rounds(.times(settings.rounds), Self.leavingOutOff(round))] + cooldown
             )
+            plan.keepsIntervalsPresentation = rest.length == .open
+            return plan
         case .stopwatch:
             let work = PlannedPhase(kind: .work, length: .runsPast(settings.work))
             return Plan(activity: activity, blocks: prepare + [.phase(work)])
@@ -125,16 +131,14 @@ public nonisolated enum WorkoutType: String, CaseIterable, Codable, Hashable, Id
                     .map(Plan.Block.phase)
                 rounds = [.rounds(.times(settings.rounds), round)] + cooldown
             }
-            return Plan(activity: activity, blocks: prepare + rounds, warnsBeforeRestEnds: !settings.restIsOpen)
+            return Plan(activity: activity, blocks: prepare + rounds, warnsBeforeRestEnds: rest.length != .open)
         }
     }
 
     /// The Workout its built-in Plan makes. Setup's wheels keep every value in range, so the Plan always makes one.
     public func makeWorkout(from settings: WorkoutSettings) -> Workout {
         do {
-            var workout = try plan(from: settings).makeWorkout()
-            workout.keepsIntervalsPresentation = self == .intervals && workout.hasOpenPhase
-            return workout
+            return try plan(from: settings).makeWorkout()
         } catch {
             preconditionFailure("Setup's values make a Workout, not \(error)")
         }

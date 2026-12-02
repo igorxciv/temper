@@ -71,13 +71,13 @@ where Instant.Duration == Duration {
         snapshot.phase?.endsAtDone ?? false
     }
 
-    /// Done, enabled only in a running open Phase or a running Phase past the set length it runs past, the only times
-    /// the engine takes it, or `nil` in a Workout that never waits for Done, as in Intervals.
+    /// Done is enabled when the engine can take it. Workouts like Open Rounds and Stopwatch reserve its place
+    /// while disabled. Intervals only shows it during running Open Rest.
     public var doneButton: DoneButton? {
         let phases = workout.phases + workout.repeatingRound
         guard phases.contains(where: \.endsAtDone) else { return nil }
         if case .runningOpen = snapshot.progress { return .enabled }
-        return .disabled
+        return workout.keepsIntervalsPresentation ? nil : .disabled
     }
 
     /// The ring at `now`. Counting down, the time left rounds up and the ring empties. Counting up, the time
