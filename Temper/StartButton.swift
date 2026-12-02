@@ -5,7 +5,8 @@ import TemperCore
 /// "Start · 08:50". A Workout with a Phase that waits for Done has no length to promise, so it says only "Start".
 struct StartButton: View {
     let workout: Workout
-    let board: PlanBoard
+    // Describe keeps the estimate off if its board shows an open Phase, even one skipped in the last Round.
+    var untrimmedPlan: PlanBoard? = nil
     let start: () -> Void
 
     @Environment(\.colorSchemeContrast) private var contrast
@@ -28,13 +29,13 @@ struct StartButton: View {
     }
 
     private var title: String {
-        let endsAtDone = board.allLines.contains { line in
+        let endsAtDone = untrimmedPlan?.allLines.contains { line in
             switch line.length {
             case .open, .runsPast: true
             case .set, .off: false
             }
         }
-        guard !endsAtDone, let total = workout.totalDuration else { return "Start" }
+        guard endsAtDone != true, let total = workout.startEstimate else { return "Start" }
         return "Start · \(total.clockText)"
     }
 }

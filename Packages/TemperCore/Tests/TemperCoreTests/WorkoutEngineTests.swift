@@ -980,6 +980,115 @@ extension WorkoutEngineTests {
         #expect(await snapshots.next() == openRoundsWork(round: 1, since: clock.now))
     }
 
+    @Test func `Intervals enters Open Rest at zero and waits for Done without ending Cues`() async throws {
+        let workout = openRestIntervals()
+        let engine = WorkoutEngine(workout: workout, clock: clock, audio: FakeAudioOutput())
+        var snapshots = engine.snapshots.makeAsyncIterator()
+        await engine.start()
+        let work = try #require(await snapshots.next())
+        #expect(work.phase == firstWork)
+        #expect(work.cues.contains(.init(cue: .rest, due: at(30))))
+
+        advance(to: 30)
+        let openRest = try #require(await snapshots.next())
+        try #require(openRest.phase == Phase(kind: .rest, length: .open, round: 1))
+        let display = RunningDisplay(workout: workout, snapshot: openRest)
+        #expect(display.ring(at: clock.now).time == "00:00")
+        #expect(display.doneButton == .enabled)
+        #expect(openRest.cues.isEmpty)
+
+        advance(to: 150)
+        await engine.refresh()
+        let stillRest = try #require(await snapshots.next())
+        #expect(stillRest.phase == openRest.phase)
+        #expect(RunningDisplay(workout: workout, snapshot: stillRest).ring(at: clock.now).time == "02:00")
+
+        await engine.done(at: clock.now)
+        #expect(await snapshots.next()?.phase == secondWork)
+    }
+
+    @Test func `Intervals keeps its Watch and Lock Screen controls and total with Open Rest`() async throws {
+        let workout = openRestIntervals()
+        let engine = WorkoutEngine(workout: workout, clock: clock, audio: FakeAudioOutput())
+        var snapshots = engine.snapshots.makeAsyncIterator()
+        await engine.start()
+        try expectRemoteControls(await snapshots.next(), workout: workout, .pause, .pause, line: "1 of 2")
+
+        advance(to: 30)
+        try expectRemoteControls(await snapshots.next(), workout: workout, .done, .done, line: "1 of 2")
+        advance(to: 39)
+        await engine.pause(at: clock.now)
+        let paused = try #require(await snapshots.next())
+        try expectRemoteControls(paused, workout: workout, .resume, .resume, line: "Paused")
+        advance(to: 99)
+        #expect(RunningDisplay(workout: workout, snapshot: paused).ring(at: clock.now).time == "00:09")
+        await engine.resume(at: clock.now)
+        try expectRemoteControls(await snapshots.next(), workout: workout, .done, .done, line: "1 of 2")
+
+        advance(to: 104)
+        await engine.done(at: clock.now)
+        try expectRemoteControls(await snapshots.next(), workout: workout, .pause, .pause, line: "2 of 2")
+        advance(to: 134)
+        let cooling = try #require(await snapshots.next())
+        #expect(cooling.phase == cooldown)
+        try expectRemoteControls(cooling, workout: workout, .pause, .pause, line: "2 of 2")
+        advance(to: 194)
+        let finished = try #require(await snapshots.next())
+        let display = RunningDisplay(workout: workout, snapshot: finished)
+        let date = Date(timeIntervalSinceReferenceDate: 194)
+        #expect(display.completion == .total(.seconds(134)))
+        #expect(display.watchState(at: clock.now, date: date) == .ended(.total(.seconds(134))))
+        #expect(
+            display.liveActivityState(at: clock.now, date: date)
+                == .complete(total: "02:14", spokenTotal: "2 minutes 14 seconds"))
+    }
+
+    @Test func `Stopping Intervals during Open Rest returns to setup and dismisses the Live Activity`() async throws {
+        let workout = openRestIntervals()
+        let engine = WorkoutEngine(workout: workout, clock: clock, audio: FakeAudioOutput())
+        var snapshots = engine.snapshots.makeAsyncIterator()
+        await engine.start()
+        _ = await snapshots.next()
+        advance(to: 30)
+        let rest = try #require(await snapshots.next())
+        try #require(rest.phase?.length == .open)
+
+        advance(to: 35)
+        await engine.stop(at: clock.now)
+        let stopped = try #require(await snapshots.next())
+        #expect(stopped.wasStopped)
+        let display = RunningDisplay(workout: workout, snapshot: stopped)
+        let date = Date(timeIntervalSinceReferenceDate: 35)
+        #expect(display.completion == nil)
+        #expect(display.watchState(at: clock.now, date: date) == .ended(nil))
+        #expect(display.liveActivityState(at: clock.now, date: date) == nil)
+    }
+
+    private func expectRemoteControls(
+        _ snapshot: Snapshot?, workout: Workout, _ capsule: WatchPhase.Capsule, _ button: LivePhase.Button,
+        line: String, sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        let snapshot = try #require(snapshot, sourceLocation: sourceLocation)
+        let display = RunningDisplay(workout: workout, snapshot: snapshot)
+        let date = Date(timeIntervalSinceReferenceDate: 0)
+        guard case .phase(let watch) = display.watchState(at: clock.now, date: date),
+            case .phase(let live) = display.liveActivityState(at: clock.now, date: date)
+        else {
+            Issue.record("Expected a Phase on the Watch and Lock Screen", sourceLocation: sourceLocation)
+            return
+        }
+        #expect(watch.capsule == capsule, sourceLocation: sourceLocation)
+        #expect(live.button == button, sourceLocation: sourceLocation)
+        #expect(live.line == line, sourceLocation: sourceLocation)
+    }
+
+    private func openRestIntervals() -> Workout {
+        var settings = WorkoutSettings(
+            prepare: .zero, rounds: 2, work: .seconds(30), rest: .zero, cooldown: .seconds(60))
+        settings.restIsOpen = true
+        return WorkoutType.intervals.makeWorkout(from: settings)
+    }
+
     @Test func `Open Rest waits for Done between Rounds until Stop`() async throws {
         let type = WorkoutType.openRounds
         var settings = type.firstLaunch

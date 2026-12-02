@@ -8,9 +8,8 @@ import Foundation
 public nonisolated enum LiveActivityState: Codable, Hashable, Sendable {
     case phase(LivePhase)
     /// The Workout has finished, or Open Rounds has been Stopped. The total is the Workout record's active time as
-    /// `00:00`, rounding down, and what VoiceOver says for it. For a finished Intervals that's its total length, and
-    /// for a Stopwatch it's the time up to Done. Both are optional only so a state stored by an earlier build still
-    /// decodes.
+    /// `00:00`, rounding down, and what VoiceOver says for it. Both are optional only so a state stored by an earlier
+    /// build still decodes.
     case complete(total: String?, spokenTotal: String?)
 }
 
@@ -46,7 +45,7 @@ public nonisolated struct LivePhase: Codable, Hashable, Sendable {
     public enum Button: String, Codable, Hashable, Sendable {
         case pause
         case resume
-        /// Ends a running open Work, or a running Stopwatch Work past its set length.
+        /// Ends a running open Phase, or a running Stopwatch Work past its set length.
         case done
     }
 
@@ -63,9 +62,8 @@ public nonisolated struct LivePhase: Codable, Hashable, Sendable {
     /// The line under the time, the same as under the ring, and what VoiceOver says for it.
     public let line: String
     public let spokenLine: String
-    /// Pause or Resume in Intervals, and in a Stopwatch up to its set length. Done in a running open Work and a
-    /// running Stopwatch Work past its set length. `nil` in an Open Rounds Rest or while it's Paused, since Open
-    /// Rounds keeps Pause in the app.
+    /// Done in a running open Phase or a Stopwatch Work past its set length. Otherwise Intervals and Stopwatch
+    /// offer Pause or Resume, and Open Rounds keeps those controls in the app.
     public let button: Button?
     /// True for a Stopwatch's Work, whose time keeps counting past `end` until Done while its bar stays full. It's
     /// optional only so a state stored by an earlier build still decodes.
@@ -182,10 +180,9 @@ extension RunningDisplay {
         )
     }
 
-    /// The running screen's line, except that a Workout with an open Phase, as Open Rounds, shows only the Round in
-    /// Work and Rest, since its Rest line is too long for the Live Activity.
+    /// The running screen's line, shortened to the Round in Open Rounds and open Plans.
     private nonisolated var liveLineText: (text: String, spoken: String) {
-        if workout.hasOpenPhase, !snapshot.isPaused, let round = snapshot.phase?.round {
+        if workout.usesRoundsPresentation, !snapshot.isPaused, let round = snapshot.phase?.round {
             return ("Round \(round)", "Round \(round)")
         }
         return lineText

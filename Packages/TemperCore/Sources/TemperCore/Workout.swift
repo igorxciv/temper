@@ -99,6 +99,13 @@ public nonisolated struct Workout: Equatable, Sendable {
     /// Whether a Phase long enough says the Countdown before it reaches its set length. Every Plan's Workout does.
     public let countsDown: Bool
 
+    // Built-in Intervals keeps its controls, Round line and total even when Rest waits for Done.
+    var keepsIntervalsPresentation = false
+
+    var usesRoundsPresentation: Bool {
+        !keepsIntervalsPresentation && hasOpenPhase
+    }
+
     public init(
         phases: [Phase],
         repeatingRound: [Phase] = [],
@@ -125,6 +132,11 @@ public nonisolated struct Workout: Equatable, Sendable {
             guard let total, let duration = phase.duration else { return nil }
             return total + duration
         }
+    }
+
+    /// The active time Start can promise, or `nil` if a Phase that actually runs waits for Done.
+    public var startEstimate: Duration? {
+        phases.contains(where: \.runsPastSetLength) ? nil : totalDuration
     }
 
     /// How many Rounds it has, or `nil` if Rounds repeat until Stop, and so have no set number. Rounds of open Work

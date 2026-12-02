@@ -20,7 +20,7 @@ public nonisolated struct WatchPhase: Codable, Hashable, Sendable {
     public enum Capsule: String, Codable, Hashable, Sendable {
         case pause
         case resume
-        /// Ends a running open Work, or a running Stopwatch Work past its set length.
+        /// Ends a running open Phase, or a running Stopwatch Work past its set length.
         case done
         /// Open Rounds' Done, kept in place but dimmed in a Rest or while Paused, so nothing moves under the thumb.
         case doneDimmed
@@ -155,12 +155,11 @@ extension RunningDisplay {
         )
     }
 
-    /// Done while the running screen's Done is enabled, and dimmed otherwise in a Workout with an open Phase, as Open
-    /// Rounds, which keeps Pause in the app. Pause, or Resume while Paused, in Intervals and in a Stopwatch up to its
-    /// set length.
+    /// Done when enabled on the iPhone. Otherwise Open Rounds keeps Done dimmed, and Intervals and Stopwatch
+    /// offer Pause or Resume.
     nonisolated var capsule: WatchPhase.Capsule {
         if doneButton == .enabled { return .done }
-        if workout.hasOpenPhase { return .doneDimmed }
+        if workout.usesRoundsPresentation { return .doneDimmed }
         return snapshot.isPaused ? .resume : .pause
     }
 }

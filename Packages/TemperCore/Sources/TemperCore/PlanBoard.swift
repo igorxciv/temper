@@ -156,7 +156,8 @@ public nonisolated struct PlanBoard: Equatable, Sendable {
                 break
             }
         }
-        if allLines.contains(where: { $0.length == .open }) {
+        // The editable Open Rest row already says "until Done". Open Work and described Plans keep their note.
+        if allLines.contains(where: { $0.length == .open && $0.value != .rest }) {
             sentences.insert("Tap Done to end each open Work.", at: 0)
         } else if case .runsPast(let duration)? = allLines.first(where: { $0.kind == .work })?.length {
             sentences.insert(
