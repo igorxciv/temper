@@ -1,8 +1,10 @@
 import SwiftUI
 import TemperCore
+import UIKit
 
 @main
 struct TemperApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var runner: WorkoutRunner
     @State private var remembered = RememberedValues()
     @State private var health = HealthAccess()
@@ -30,6 +32,9 @@ struct TemperApp: App {
             RootView(
                 runner: runner, remembered: remembered, health: health, musicLowering: musicLowering,
                 secondsWheel: secondsWheel, watchTakeover: watchTakeover, roundSound: roundSound, tipJar: tipJar)
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            UIApplication.shared.isIdleTimerDisabled = phase != .background
         }
     }
 }
