@@ -50,6 +50,9 @@ public nonisolated enum WorkoutType: String, CaseIterable, Codable, Hashable, Id
         }
     }
 
+    /// Whether setup lets the owner choose Open instead of a Rest duration.
+    public var offersOpenRest: Bool { self == .openRounds }
+
     /// The Rounds amount that means Rounds repeat until Stop, which only Open Rounds offers.
     public static let roundsUntilStop = 0
 
@@ -94,7 +97,7 @@ public nonisolated enum WorkoutType: String, CaseIterable, Codable, Hashable, Id
     /// Intervals is a Prepare, then Rounds of Work and Rest with no Rest after the last Work, then a Cooldown. A
     /// Stopwatch is a Prepare, then one Work with no Round that runs past its set length. Open Rounds is a Prepare,
     /// then Rounds of an open Work and a Rest, either a set number of them followed by a Cooldown or until Stop with
-    /// no Cooldown, since nothing comes after Stop. Its Rest says "10 seconds" before it ends.
+    /// no Cooldown, since nothing comes after Stop. Its timed Rest says "10 seconds" before it ends.
     public func plan(from settings: WorkoutSettings) -> Plan {
         let prepare = Self.leavingOutOff([PlannedPhase(kind: .prepare, duration: settings.prepare)])
             .map(Plan.Block.phase)
@@ -115,9 +118,8 @@ public nonisolated enum WorkoutType: String, CaseIterable, Codable, Hashable, Id
             let work = PlannedPhase(kind: .work, length: .runsPast(settings.work))
             return Plan(activity: activity, blocks: prepare + [.phase(work)])
         case .openRounds:
-            let round = Self.leavingOutOff([
-                PlannedPhase(kind: .work, length: .open), PlannedPhase(kind: .rest, duration: settings.rest),
-            ])
+            let rest = PlannedPhase(kind: .rest, length: settings.restIsOpen ? .open : .set(settings.rest))
+            let round = Self.leavingOutOff([PlannedPhase(kind: .work, length: .open), rest])
             let rounds: [Plan.Block]
             if settings.rounds == Self.roundsUntilStop {
                 rounds = [.rounds(.untilStop, round)]
@@ -126,7 +128,7 @@ public nonisolated enum WorkoutType: String, CaseIterable, Codable, Hashable, Id
                     .map(Plan.Block.phase)
                 rounds = [.rounds(.times(settings.rounds), round)] + cooldown
             }
-            return Plan(activity: activity, blocks: prepare + rounds, warnsBeforeRestEnds: true)
+            return Plan(activity: activity, blocks: prepare + rounds, warnsBeforeRestEnds: !settings.restIsOpen)
         }
     }
 

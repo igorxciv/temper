@@ -103,10 +103,10 @@ struct SetupScreen: View {
         #endif
         .sheet(item: $editing) { value in
             ValueSheet(
-                workoutType: workoutType, value: value, amount: settings[value],
+                workoutType: workoutType, value: value, settings: settings,
                 offersEverySecond: secondsWheel.offersEverySecond
             ) { draft in
-                remembered[workoutType][value] = draft
+                remembered[workoutType] = draft
             }
         }
         .sheet(isPresented: $isNamingPreset) {
@@ -202,8 +202,12 @@ private struct SetupLine: Identifiable {
     private init(_ line: PlanBoard.Line, settings: WorkoutSettings) {
         title = line.kind.name
         kind = line.kind
-        // A value's own text, as "00:40" or "Off", so the row reads as the value sheet sets it.
-        text = line.value.map { $0.text(for: settings[$0]) } ?? line.time
+        if let value = line.value, line.length != .open {
+            // Match the value sheet's format for digits and Off.
+            text = value.text(for: settings[value])
+        } else {
+            text = line.time
+        }
         caption = line.caption
         value = line.value
         spokenText = line.spokenText

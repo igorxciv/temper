@@ -37,7 +37,7 @@ public nonisolated struct PresetList: Equatable, Sendable {
     /// nothing picked, nothing is modified.
     public func isModified(_ settings: WorkoutSettings) -> Bool {
         guard let picked else { return false }
-        return workoutType.values.contains { settings[$0] != picked.settings[$0] }
+        return workoutType.ownValues(of: settings) != picked.settings
     }
 
     /// What setup shows under its title: nothing with nothing picked, the picked Preset's name, or the name
@@ -132,6 +132,7 @@ extension WorkoutType {
         for value in values {
             own[value] = settings[value]
         }
+        own.restIsOpen = offersOpenRest && settings.restIsOpen
         return own
     }
 }

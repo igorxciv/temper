@@ -104,6 +104,9 @@ public nonisolated struct PlanBoard: Equatable, Sendable {
     public init(workoutType: WorkoutType, settings: WorkoutSettings) {
         func line(_ value: WorkoutValue) -> Line {
             guard let kind = value.phaseKind else { preconditionFailure("Rounds has no line") }
+            if value == .rest, workoutType.offersOpenRest, settings.restIsOpen {
+                return Line(kind: kind, length: .open, value: value)
+            }
             let amount = settings[value]
             return Line(kind: kind, length: amount == 0 ? .off : .set(.seconds(amount)), value: value)
         }

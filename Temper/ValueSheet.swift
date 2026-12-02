@@ -5,24 +5,24 @@ import TemperCore
 struct ValueSheet: View {
     let workoutType: WorkoutType
     let value: WorkoutValue
-    let confirm: (Int) -> Void
+    let confirm: (WorkoutSettings) -> Void
     /// Fixed for the sheet's life, from the amount it opened with, so the wheel's rows don't shift as it turns.
     private let secondChoices: [Int]
 
-    @State private var draft: Int
+    @State private var draft: WorkoutSettings
 
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dismiss) private var dismiss
 
     init(
-        workoutType: WorkoutType, value: WorkoutValue, amount: Int, offersEverySecond: Bool,
-        confirm: @escaping (Int) -> Void
+        workoutType: WorkoutType, value: WorkoutValue, settings: WorkoutSettings, offersEverySecond: Bool,
+        confirm: @escaping (WorkoutSettings) -> Void
     ) {
         self.workoutType = workoutType
         self.value = value
         self.confirm = confirm
-        secondChoices = WorkoutValue.secondChoices(everySecond: offersEverySecond, keeping: amount)
-        _draft = State(initialValue: amount)
+        secondChoices = WorkoutValue.secondChoices(everySecond: offersEverySecond, keeping: settings[value])
+        _draft = State(initialValue: settings)
     }
 
     var body: some View {
@@ -34,23 +34,36 @@ struct ValueSheet: View {
                 .font(.headline)
                 .foregroundStyle(phase?.ring ?? ink.secondary)
                 .padding(.top, 20)
-            wheels
-                .foregroundStyle(phase?.text ?? ink.text)
-                // A band behind the center row, so the chosen value stands out at arm's length.
-                .background {
-                    RoundedRectangle(cornerRadius: 18)
-                        .fill(phase?.track ?? ink.separator)
-                        .frame(height: DigitWheel.rowHeight)
+            if showsRestLengthChoice {
+                Picker("Rest length", selection: $draft.restIsOpen) {
+                    Text("Duration").tag(false)
+                    Text("Open").tag(true)
                 }
-            if let zeroText {
-                // 00:00 alone could read as a wheel left unset, and ∞ could puzzle, so zero is named as setup names it.
-                Text(zeroText)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(phase?.ring ?? ink.secondary)
-                    .lineLimit(1)
-                    // Always laid out, so the wheels don't shift as the draft crosses zero.
-                    .opacity(draft == 0 ? 1 : 0)
-                    .accessibilityHidden(draft != 0)
+                .pickerStyle(.segmented)
+            }
+            if showsRestLengthChoice && draft.restIsOpen {
+                Text("until Done")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(phase?.text ?? ink.text)
+                    .frame(maxHeight: .infinity)
+            } else {
+                wheels
+                    .foregroundStyle(phase?.text ?? ink.text)
+                    // A band behind the center row, so the chosen value stands out at arm's length.
+                    .background {
+                        RoundedRectangle(cornerRadius: 18)
+                            .fill(phase?.track ?? ink.separator)
+                            .frame(height: DigitWheel.rowHeight)
+                    }
+                if let zeroText {
+                    Text(zeroText)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(phase?.ring ?? ink.secondary)
+                        .lineLimit(1)
+                        // Always laid out, so the wheels don't shift as the amount crosses zero.
+                        .opacity(draft[value] == 0 ? 1 : 0)
+                        .accessibilityHidden(draft[value] != 0)
+                }
             }
             Button {
                 confirm(draft)
@@ -71,6 +84,10 @@ struct ValueSheet: View {
         .fontDesign(.rounded)
         .presentationDetents([.medium])
         .presentationBackground(phase?.background ?? ink.raised)
+    }
+
+    private var showsRestLengthChoice: Bool {
+        value == .rest && workoutType.offersOpenRest
     }
 
     /// What zero means, if the value allows it: Off for Prepare, Rest and Cooldown, and until Stop for Open Rounds'
@@ -103,9 +120,9 @@ struct ValueSheet: View {
             DigitWheel(
                 values: workoutType.roundChoices,
                 selection: Binding {
-                    draft
+                    draft[value]
                 } set: {
-                    draft = workoutType.clamped($0, as: value)
+                    draft[value] = workoutType.clamped($0, as: value)
                 },
                 label: value.title,
                 digits: value.text(for:),
@@ -116,17 +133,17 @@ struct ValueSheet: View {
 
     private var minutes: Binding<Int> {
         Binding {
-            draft / 60
+            draft[value] / 60
         } set: {
-            draft = value.amount(minutes: $0, seconds: draft % 60)
+            draft[value] = value.amount(minutes: $0, seconds: draft[value] % 60)
         }
     }
 
     private var seconds: Binding<Int> {
         Binding {
-            draft % 60
+            draft[value] % 60
         } set: {
-            draft = value.amount(minutes: draft / 60, seconds: $0)
+            draft[value] = value.amount(minutes: draft[value] / 60, seconds: $0)
         }
     }
 

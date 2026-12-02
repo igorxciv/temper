@@ -76,6 +76,18 @@ struct PlanBoardTests {
                 + "Set a number of Rounds to add a Cooldown.")
     }
 
+    @Test func `Open Rounds shows an editable Rest that reads Open until Done`() throws {
+        var settings = WorkoutType.openRounds.firstLaunch
+        settings.restIsOpen = true
+        let board = PlanBoard(workoutType: .openRounds, settings: settings)
+        let rest = try #require(board.allLines.first { $0.kind == .rest })
+
+        #expect(rest.value == .rest)
+        #expect(rest.time == "Open")
+        #expect(rest.caption == "until Done")
+        #expect(rest.spokenText == "Rest, open until Done")
+    }
+
     @Test func `Open Rounds with a number of Rounds shows its Cooldown after them`() {
         var settings = WorkoutType.openRounds.firstLaunch
         settings[.rounds] = 5

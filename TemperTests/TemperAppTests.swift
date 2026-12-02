@@ -261,15 +261,36 @@ struct RememberedValuesTests {
         try withThrowawayDefaults { defaults in
             #expect(RememberedValues(defaults: defaults)[.openRounds].prepare == .zero)
             #expect(RememberedValues(defaults: defaults)[.openRounds].rest == .seconds(60))
+            #expect(!RememberedValues(defaults: defaults)[.openRounds].restIsOpen)
         }
     }
 
-    @Test(arguments: [(9000, 1800), (-10, 0), (0, 0)])
+    @Test(arguments: [(9000, 1800), (-10, 0), (0, 0), (45, 45)])
     func `A stored Open Rounds Rest restores clamped, with Off kept`(stored: Int, restored: Int) throws {
         try withThrowawayDefaults { defaults in
             defaults.set(stored, forKey: "openRounds.rest")
 
-            #expect(RememberedValues(defaults: defaults)[.openRounds].rest == .seconds(restored))
+            let settings = RememberedValues(defaults: defaults)[.openRounds]
+            #expect(settings.rest == .seconds(restored))
+            #expect(!settings.restIsOpen)
+        }
+    }
+
+    @Test(arguments: [0, 45])
+    func `Open Rounds remembers Open and restores its duration when switched back`(seconds: Int) throws {
+        try withThrowawayDefaults { defaults in
+            let remembered = RememberedValues(defaults: defaults)
+            remembered[.openRounds][.rest] = seconds
+            remembered[.openRounds].restIsOpen = true
+
+            let relaunched = RememberedValues(defaults: defaults)
+            #expect(relaunched[.openRounds].restIsOpen)
+            #expect(relaunched[.intervals] == WorkoutType.intervals.firstLaunch)
+            relaunched[.openRounds].restIsOpen = false
+
+            let restored = RememberedValues(defaults: defaults)[.openRounds]
+            #expect(!restored.restIsOpen)
+            #expect(restored.rest == .seconds(seconds))
         }
     }
 
@@ -465,6 +486,49 @@ struct RememberedPresetsTests {
 
     private func store(_ json: String, forKey key: String, in defaults: UserDefaults) {
         defaults.set(Data(json.utf8), forKey: key)
+    }
+
+    @Test func `Open Presets restore their own duration, including Off, after relaunch`() throws {
+        try withThrowawayDefaults { defaults in
+            let type = WorkoutType.openRounds
+            let remembered = RememberedValues(defaults: defaults)
+            remembered[type][.rest] = 0
+            remembered[type].restIsOpen = true
+            try remembered.saveAsNewPreset(named: "Short", of: type)
+            remembered[type][.rest] = 75
+            try remembered.saveAsNewPreset(named: "Long", of: type)
+
+            let relaunched = RememberedValues(defaults: defaults)
+            let presets = relaunched.presets(of: type)
+            let short = try #require(presets.presets.first { $0.name == "Short" })
+            let long = try #require(presets.presets.first { $0.name == "Long" })
+            for (preset, seconds) in [(short, 0), (long, 75)] {
+                relaunched.pickPreset(preset.id, of: type)
+                #expect(relaunched[type].restIsOpen)
+                #expect(relaunched[type].rest == .seconds(seconds))
+                #expect(!relaunched.presets(of: type).isModified(relaunched[type]))
+
+                relaunched[type].restIsOpen = false
+                #expect(relaunched.presets(of: type).isModified(relaunched[type]))
+                #expect(relaunched[type].rest == .seconds(seconds))
+            }
+        }
+    }
+
+    @Test(arguments: [0, 75])
+    func `A legacy Open Rounds Preset keeps its numeric Rest`(seconds: Int) throws {
+        try withThrowawayDefaults { defaults in
+            let id = UUID()
+            store(
+                #"[{"id":"\#(id.uuidString)","name":"Saved","values":{"rest":\#(seconds)}}]"#,
+                forKey: "presets.openRounds", in: defaults)
+            let remembered = RememberedValues(defaults: defaults)
+
+            remembered.pickPreset(id, of: .openRounds)
+
+            #expect(!remembered[.openRounds].restIsOpen)
+            #expect(remembered[.openRounds].rest == .seconds(seconds))
+        }
     }
 
     @Test func `An upgrade with only today's keys has no Presets, nothing picked, and keeps today's values`() throws {
