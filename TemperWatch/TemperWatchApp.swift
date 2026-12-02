@@ -18,6 +18,10 @@ struct TemperWatchApp: App {
 
 /// Receives the iPhone's request to open the Watch for a Workout, and the system's after a crash during one.
 final class WatchAppDelegate: NSObject, WKApplicationDelegate {
+    func applicationDidFinishLaunching() {
+        WatchPreferencesStore.shared.activate()
+    }
+
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         WatchSession.shared.handle(workoutConfiguration)
     }
