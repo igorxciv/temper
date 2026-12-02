@@ -60,8 +60,9 @@ final class WatchSession: NSObject {
 
     /// Called from the app delegate's `handle(_:)`, after the iPhone's `startWatchApp` at Start.
     ///
-    /// A Watch with no session of its own first checks for another app's workout, which its session would end. One
-    /// that holds a session knows none runs, and the readings would be its own.
+    /// A Watch with no session of its own first checks for another app's workout, which its session would end, unless
+    /// the owner chose in Settings to take it over. One that holds a session knows none runs, and the readings would be
+    /// its own.
     func handle(_ configuration: HKWorkoutConfiguration) {
         self.configuration = configuration
         let workoutsAllowed = WatchHealth.workoutsAllowed
@@ -69,8 +70,12 @@ final class WatchSession: NSObject {
             apply(.launched(workoutsAllowed: workoutsAllowed))
             return
         }
-        let start = OtherWorkout.countStart(now: .now, ownSessionEnded: lastSessionEnded)
         Task {
+            guard await !WatchPreferencesStore.shared.current().takesOverOtherWorkouts else {
+                apply(.launched(workoutsAllowed: true))
+                return
+            }
+            let start = OtherWorkout.countStart(now: .now, ownSessionEnded: lastSessionEnded)
             let readings = await WatchHealth.heartRateReadings(since: start)
             apply(.launched(workoutsAllowed: true, otherWorkoutRunning: OtherWorkout.isRunning(readings: readings)))
         }

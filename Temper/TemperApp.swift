@@ -8,6 +8,8 @@ struct TemperApp: App {
     @State private var health = HealthAccess()
     @State private var musicLowering: MusicLowering
     @State private var secondsWheel = SecondsWheel()
+    /// Made at launch, so the Watch gets the switch even when Settings is never opened.
+    @State private var watchTakeover = WatchTakeover()
     @State private var roundSound: RoundSoundSetting
     @State private var tipJar = TipJar()
 
@@ -27,7 +29,7 @@ struct TemperApp: App {
         WindowGroup {
             RootView(
                 runner: runner, remembered: remembered, health: health, musicLowering: musicLowering,
-                secondsWheel: secondsWheel, roundSound: roundSound, tipJar: tipJar)
+                secondsWheel: secondsWheel, watchTakeover: watchTakeover, roundSound: roundSound, tipJar: tipJar)
         }
     }
 }
@@ -41,6 +43,7 @@ struct RootView: View {
     let health: HealthAccess
     let musicLowering: MusicLowering
     let secondsWheel: SecondsWheel
+    let watchTakeover: WatchTakeover
     let roundSound: RoundSoundSetting
     let tipJar: TipJar
 
@@ -107,7 +110,7 @@ struct RootView: View {
                         NavigationStack {
                             SettingsScreen(
                                 health: health, musicLowering: musicLowering, secondsWheel: secondsWheel,
-                                roundSound: roundSound, tipJar: tipJar)
+                                watchTakeover: watchTakeover, roundSound: roundSound, tipJar: tipJar)
                         }
                     }
                 }

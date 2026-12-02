@@ -27,7 +27,8 @@ public nonisolated enum WatchIdle: Equatable, Sendable {
         switch self {
         case .startOnIPhone: "Pick a Workout on your iPhone and tap Start."
         case .allowHeartRate: nil
-        case .otherWorkoutRunning: "Temper left it running. Follow this Workout on your iPhone."
+        case .otherWorkoutRunning:
+            "Temper left it running. To end it at Start instead, turn on Take Over Apple Watch in Settings on iPhone."
         }
     }
 }

@@ -22,6 +22,9 @@ struct WatchIdleTests {
         let idle = WatchIdle.otherWorkoutRunning
 
         #expect(idle.title == "Another Workout Is Running")
-        #expect(idle.message == "Temper left it running. Follow this Workout on your iPhone.")
+        #expect(
+            idle.message
+                == "Temper left it running. To end it at Start instead, turn on Take Over Apple Watch in Settings on "
+                + "iPhone.")
     }
 }

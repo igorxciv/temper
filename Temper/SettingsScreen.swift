@@ -7,6 +7,7 @@ struct SettingsScreen: View {
     let health: HealthAccess
     @Bindable var musicLowering: MusicLowering
     @Bindable var secondsWheel: SecondsWheel
+    @Bindable var watchTakeover: WatchTakeover
     let roundSound: RoundSoundSetting
     let tipJar: TipJar
 
@@ -50,6 +51,17 @@ struct SettingsScreen: View {
                         Text("Seconds step by 1, not 5").foregroundStyle(colors.secondary)
                     } icon: {
                         Image(systemName: "dial.low")
+                    }
+                }
+                // Only for someone with an Apple Watch.
+                if watchTakeover.hasWatch {
+                    Toggle(isOn: $watchTakeover.isOn) {
+                        Label {
+                            Text("Take Over Apple Watch")
+                            Text("Ends a running Apple Workout at Start").foregroundStyle(colors.secondary)
+                        } icon: {
+                            Image(systemName: "applewatch")
+                        }
                     }
                 }
                 // No row on a device without Health.

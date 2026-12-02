@@ -8,6 +8,12 @@ Apple Watch runs one workout session at a time, across all apps, and the one tha
 
 No API reports another app's session either. When the iPhone opens the Watch at Start, a Watch with no session of its own counts the heart-rate readings Health got in the last minute (`OtherWorkout`). Under any workout session Apple Watch measures every few seconds, and outside one every few minutes. Five or more readings means a workout is running: the Watch starts no session, and says "Another Workout Is Running" until it goes to the background. The Workout runs on, on the iPhone, as it does with no Watch.
 
+## Amendment: Take Over Apple Watch
+
+On the devices, losing control from the Watch proved worse than losing Apple Workout. So Settings on the iPhone has a switch, Take Over Apple Watch, for someone with an Apple Watch. On, the Watch skips the check and starts its session, which ends a running Apple Workout, as before this ADR. It's off by default, so a workout the owner started keeps running until they choose otherwise.
+
+The Watch decides before it hears from the iPhone, and the workout configuration the iPhone opens it with carries nothing of Temper's. So the switch goes ahead of time, as `WatchPreferences` in WatchConnectivity's application context. The Watch keeps the last one it got, and waits up to 2 s for its WatchConnectivity session at Start. A switch changed while the Watch can't be reached takes effect once it next gets the context.
+
 ## Consequences
 
 - With another app's workout running, the Watch shows no Phase, heart rate or Zones, and doesn't tap the wrist. The iPhone's Live Activity still shows in the Watch's Smart Stack.
