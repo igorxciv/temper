@@ -13,6 +13,10 @@ struct TemperAppTests {
         #expect(scenes.contains { !$0.windows.isEmpty })
     }
 
+    @Test func `The app keeps the screen awake before a Workout starts`() {
+        #expect(UIApplication.shared.isIdleTimerDisabled)
+    }
+
     @Test func `The app may play audio in the background and has no file sharing keys`() {
         let info = Bundle.main.infoDictionary ?? [:]
 

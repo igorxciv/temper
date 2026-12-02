@@ -77,11 +77,6 @@ where Instant.Duration == Duration {
         }
     }
 
-    /// True from Start until the Workout finishes or stops, including during a Pause.
-    public var keepsScreenAwake: Bool {
-        phase != nil
-    }
-
     /// The time left in the current Phase, held at zero from the Phase's end until the next snapshot. An open
     /// Phase has none.
     public func timeLeft(at now: Instant) -> Duration {

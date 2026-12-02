@@ -1,6 +1,6 @@
+import Foundation
 import Observation
 import TemperCore
-import UIKit
 
 /// How long Start waits for Cues still rendering. Rendering took under 2s on a real iPhone.
 private let renderingWaitLimit = Duration.seconds(5)
@@ -16,11 +16,7 @@ final class WorkoutRunner {
     private(set) var workout = Workout(phases: [])
 
     /// The latest snapshot, or `nil` when no Workout is running or complete.
-    private(set) var snapshot: Snapshot? {
-        didSet {
-            UIApplication.shared.isIdleTimerDisabled = snapshot?.keepsScreenAwake ?? false
-        }
-    }
+    private(set) var snapshot: Snapshot?
 
     @ObservationIgnored private var engine: WorkoutEngine<ContinuousClock>?
     @ObservationIgnored private let cues: CueBank

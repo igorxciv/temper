@@ -108,21 +108,4 @@ nonisolated struct WorkoutSnapshotTests {
         #expect(snapshot.elapsed(at: at(9_000)) == .seconds(42))
         #expect(snapshot.timeLeft(at: at(1)) == .zero)
     }
-
-    @Test func `The screen stays awake through an open Phase, running or Paused`() {
-        #expect(Snapshot(progress: .runningOpen(phase: openWork, startedAt: at(1)), rounds: nil).keepsScreenAwake)
-        #expect(Snapshot(progress: .pausedOpen(phase: openWork, elapsed: .seconds(1)), rounds: nil).keepsScreenAwake)
-    }
-
-    // MARK: Staying awake
-
-    @Test func `The screen stays awake while running and during a Pause`() {
-        #expect(running(work, endsAt: 100).keepsScreenAwake)
-        #expect(Snapshot(progress: .paused(phase: work, timeLeft: .seconds(1)), rounds: 8).keepsScreenAwake)
-    }
-
-    @Test func `The screen sleeps normally once the Workout has ended`() {
-        #expect(!Snapshot(progress: .finished(.lasting(0)), rounds: 8).keepsScreenAwake)
-        #expect(!Snapshot(progress: .stopped(.lasting(0)), rounds: 8).keepsScreenAwake)
-    }
 }
