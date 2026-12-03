@@ -261,15 +261,41 @@ struct RememberedValuesTests {
         try withThrowawayDefaults { defaults in
             #expect(RememberedValues(defaults: defaults)[.openRounds].prepare == .zero)
             #expect(RememberedValues(defaults: defaults)[.openRounds].rest == .seconds(60))
+            #expect(!RememberedValues(defaults: defaults)[.openRounds].restIsOpen)
         }
     }
 
-    @Test(arguments: [(9000, 1800), (-10, 0), (0, 0)])
-    func `A stored Open Rounds Rest restores clamped, with Off kept`(stored: Int, restored: Int) throws {
+    @Test(arguments: [WorkoutType.intervals, .openRounds], [(9000, 1800), (-10, 0), (0, 0), (45, 45)])
+    func `A legacy Rest restores clamped, with Off kept`(type: WorkoutType, amounts: (stored: Int, restored: Int))
+        throws
+    {
         try withThrowawayDefaults { defaults in
-            defaults.set(stored, forKey: "openRounds.rest")
+            defaults.set(amounts.stored, forKey: type == .intervals ? "rest" : "openRounds.rest")
 
-            #expect(RememberedValues(defaults: defaults)[.openRounds].rest == .seconds(restored))
+            let settings = RememberedValues(defaults: defaults)[type]
+            #expect(settings.rest == .seconds(amounts.restored))
+            #expect(!settings.restIsOpen)
+        }
+    }
+
+    @Test(arguments: [WorkoutType.intervals, .openRounds], [0, 45])
+    func `Each type remembers Open and restores its own duration when switched back`(type: WorkoutType, seconds: Int)
+        throws
+    {
+        try withThrowawayDefaults { defaults in
+            let remembered = RememberedValues(defaults: defaults)
+            remembered[type][.rest] = seconds
+            remembered[type].restIsOpen = true
+
+            let relaunched = RememberedValues(defaults: defaults)
+            #expect(relaunched[type].restIsOpen)
+            let other: WorkoutType = type == .intervals ? .openRounds : .intervals
+            #expect(relaunched[other] == other.firstLaunch)
+            relaunched[type].restIsOpen = false
+
+            let restored = RememberedValues(defaults: defaults)[type]
+            #expect(!restored.restIsOpen)
+            #expect(restored.rest == .seconds(seconds))
         }
     }
 
@@ -465,6 +491,62 @@ struct RememberedPresetsTests {
 
     private func store(_ json: String, forKey key: String, in defaults: UserDefaults) {
         defaults.set(Data(json.utf8), forKey: key)
+    }
+
+    @Test(arguments: [WorkoutType.intervals, .openRounds])
+    func `Open Presets restore their own duration, including Off, after relaunch`(type: WorkoutType) throws {
+        try withThrowawayDefaults { defaults in
+            let remembered = RememberedValues(defaults: defaults)
+            remembered[type][.rest] = 0
+            remembered[type].restIsOpen = true
+            try remembered.saveAsNewPreset(named: "Short", of: type)
+            remembered[type][.rest] = 75
+            try remembered.saveAsNewPreset(named: "Long", of: type)
+
+            let relaunched = RememberedValues(defaults: defaults)
+            let presets = relaunched.presets(of: type)
+            let short = try #require(presets.presets.first { $0.name == "Short" })
+            let long = try #require(presets.presets.first { $0.name == "Long" })
+            for (preset, seconds) in [(short, 0), (long, 75)] {
+                relaunched.pickPreset(preset.id, of: type)
+                #expect(relaunched[type].restIsOpen)
+                #expect(relaunched[type].rest == .seconds(seconds))
+                #expect(!relaunched.presets(of: type).isModified(relaunched[type]))
+
+                relaunched[type].restIsOpen = false
+                #expect(relaunched.presets(of: type).isModified(relaunched[type]))
+                #expect(relaunched[type].rest == .seconds(seconds))
+            }
+        }
+    }
+
+    @Test func `An Intervals Preset summary shows Open instead of its remembered duration`() throws {
+        try withThrowawayDefaults { defaults in
+            let remembered = RememberedValues(defaults: defaults)
+            remembered[.intervals] = tabata
+            remembered[.intervals].restIsOpen = true
+            try remembered.saveAsNewPreset(named: "Open Tabata", of: .intervals)
+
+            let presets = RememberedValues(defaults: defaults).presets(of: .intervals)
+            let preset = try #require(presets.picked)
+            #expect(presets.summary(of: preset) == "8 × 0:20 / Open")
+        }
+    }
+
+    @Test(arguments: [WorkoutType.intervals, .openRounds], [0, 75])
+    func `A legacy Preset keeps its numeric Rest`(type: WorkoutType, seconds: Int) throws {
+        try withThrowawayDefaults { defaults in
+            let id = UUID()
+            store(
+                #"[{"id":"\#(id.uuidString)","name":"Saved","values":{"rest":\#(seconds)}}]"#,
+                forKey: "presets.\(type.rawValue)", in: defaults)
+            let remembered = RememberedValues(defaults: defaults)
+
+            remembered.pickPreset(id, of: type)
+
+            #expect(!remembered[type].restIsOpen)
+            #expect(remembered[type].rest == .seconds(seconds))
+        }
     }
 
     @Test func `An upgrade with only today's keys has no Presets, nothing picked, and keeps today's values`() throws {

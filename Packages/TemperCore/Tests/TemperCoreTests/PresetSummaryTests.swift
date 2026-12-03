@@ -50,6 +50,17 @@ struct PresetSummaryTests {
         #expect(list.summary(of: Preset(name: "Circuit", settings: noRest)) == "Rest Off")
     }
 
+    @Test func `An Open Rest Preset says Open instead of its remembered duration`() {
+        let list = PresetList(workoutType: .openRounds)
+        var settings = WorkoutType.openRounds.firstLaunch
+        settings.restIsOpen = true
+        #expect(list.summary(of: Preset(name: "Open", settings: settings)) == "Rest Open")
+
+        settings.rounds = 5
+        settings.rest = .zero
+        #expect(list.summary(of: Preset(name: "Five", settings: settings)) == "5 Rounds · Rest Open")
+    }
+
     @Test func `An Open Rounds summary with a number of Rounds puts them before its Rest`() {
         let list = PresetList(workoutType: .openRounds)
         var five = WorkoutType.openRounds.firstLaunch

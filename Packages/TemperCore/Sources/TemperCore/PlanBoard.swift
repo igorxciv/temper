@@ -32,16 +32,18 @@ public nonisolated struct PlanBoard: Equatable, Sendable {
         public let exercise: Exercise?
         /// Where a described Plan's Work sits, to rename its Exercise, or `nil` for any other line.
         public let exercisePlace: Plan.PhasePlace?
+        private let isSkipped: Bool
 
         public init(
             kind: Phase.Kind, length: Length, value: WorkoutValue? = nil, exercise: Exercise? = nil,
-            exercisePlace: Plan.PhasePlace? = nil
+            exercisePlace: Plan.PhasePlace? = nil, isSkipped: Bool = false
         ) {
             self.kind = kind
             self.length = length
             self.value = value
             self.exercise = exercise
             self.exercisePlace = exercisePlace
+            self.isSkipped = isSkipped
         }
 
         /// The line's time, as "0:40", "Off", "Open" or, for a length it runs past, "10:00".
@@ -53,9 +55,10 @@ public nonisolated struct PlanBoard: Equatable, Sendable {
             }
         }
 
-        /// What follows the time, for a length that doesn't end where it says.
+        /// What follows the time when the length alone doesn't say how the Phase runs.
         public var caption: String? {
-            switch length {
+            if isSkipped { return "skipped with 1 Round" }
+            return switch length {
             case .set, .off: nil
             case .open: "until Done"
             case .runsPast: "then until Done"
@@ -69,7 +72,8 @@ public nonisolated struct PlanBoard: Equatable, Sendable {
         }
 
         private var phaseText: String {
-            switch length {
+            if isSkipped, let caption { return "\(kind.name), \(time), \(caption)" }
+            return switch length {
             case .set(let duration): "\(kind.name), \(duration.spokenText(rounding: .up))"
             case .off: "\(kind.name), Off"
             case .open: "\(kind.name), open until Done"
@@ -104,8 +108,15 @@ public nonisolated struct PlanBoard: Equatable, Sendable {
     public init(workoutType: WorkoutType, settings: WorkoutSettings) {
         func line(_ value: WorkoutValue) -> Line {
             guard let kind = value.phaseKind else { preconditionFailure("Rounds has no line") }
-            let amount = settings[value]
-            return Line(kind: kind, length: amount == 0 ? .off : .set(.seconds(amount)), value: value)
+            let length = value == .rest ? workoutType.restLength(from: settings) : .set(.seconds(settings[value]))
+            switch length {
+            case .open:
+                return Line(kind: kind, length: .open, value: value, isSkipped: value == .rest && settings.rounds == 1)
+            case .set(let duration):
+                return Line(kind: kind, length: duration == .zero ? .off : .set(duration), value: value)
+            case .runsPast(let duration):
+                return Line(kind: kind, length: .runsPast(duration), value: value)
+            }
         }
         switch workoutType {
         case .intervals:
@@ -153,13 +164,25 @@ public nonisolated struct PlanBoard: Equatable, Sendable {
                 break
             }
         }
-        if allLines.contains(where: { $0.length == .open }) {
+        // The editable Open Rest row already says "until Done". Open Work and described Plans keep their note.
+        if allLines.contains(where: { $0.length == .open && $0.value != .rest }) {
             sentences.insert("Tap Done to end each open Work.", at: 0)
         } else if case .runsPast(let duration)? = allLines.first(where: { $0.kind == .work })?.length {
             sentences.insert(
                 "Work counts on past \(duration.shortClockText(rounding: .up)) until you tap Done.", at: 0)
         }
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
+    }
+
+    /// Describe shows the untrimmed Plan, so it omits the estimate even if a Phase shown as ending at Done is skipped.
+    public func describeStartEstimate(for workout: Workout) -> Duration? {
+        let endsAtDone = allLines.contains { line in
+            switch line.length {
+            case .open, .runsPast: true
+            case .set, .off: false
+            }
+        }
+        return endsAtDone ? nil : workout.startEstimate
     }
 
     /// Every line, top to bottom.

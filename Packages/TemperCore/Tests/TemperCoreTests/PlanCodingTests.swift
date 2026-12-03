@@ -72,9 +72,19 @@ nonisolated struct PlanCodingTests {
         #expect(!plan.warnsBeforeRestEnds)
     }
 
+    @Test func `An Intervals Plan with Open Rest preserves its presentation when stored`() throws {
+        var settings = WorkoutType.intervals.firstLaunch
+        settings.restIsOpen = true
+        let plan = WorkoutType.intervals.plan(from: settings)
+        let stored = try json(plan)
+
+        #expect(stored.contains(#""version":2"#))
+        #expect(try decode(stored) == plan)
+    }
+
     @Test func `A later format fails to read, so it never runs the wrong Workout`() {
         #expect(throws: DecodingError.self) {
-            try decode(#"{"version":2,"activity":"other","blocks":[]}"#)
+            try decode(#"{"version":3,"activity":"other","blocks":[]}"#)
         }
     }
 

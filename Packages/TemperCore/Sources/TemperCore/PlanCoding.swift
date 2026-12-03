@@ -18,16 +18,18 @@
 ///
 /// Rounds until Stop say `"untilStop": true` in place of `"times"`. A Phase with an Exercise adds
 /// `"exercise": "Squats"`, which builds older than Exercises ignore. Decoding checks only the shape: a stored Plan
-/// still goes through `makeWorkout()` before it runs.
+/// still goes through `makeWorkout()` before it runs. Built-in Intervals with Open Rest uses version 2 and adds
+/// `"keepsIntervalsPresentation": true`. An older build must reject it rather than run it with open Workout controls
+/// and completion.
 nonisolated extension Plan: Codable {
-    /// The version of the stored format. Raise it whenever a change would be misread by a build that reads the
+    /// The highest supported format version. Raise it whenever a change would be misread by a build that reads the
     /// current one. A build reads every version up to its own, and fails on a later one, so it drops a Plan it can't
     /// read rather than running the wrong Workout. A new key that an older build can safely ignore needs no new
     /// version.
-    public static let formatVersion = 1
+    public static let formatVersion = 2
 
     private enum CodingKeys: String, CodingKey {
-        case version, activity, warnsBeforeRestEnds, blocks
+        case version, activity, warnsBeforeRestEnds, blocks, keepsIntervalsPresentation
     }
 
     public init(from decoder: any Decoder) throws {
@@ -42,11 +44,17 @@ nonisolated extension Plan: Codable {
             blocks: try container.decode([Block].self, forKey: .blocks),
             warnsBeforeRestEnds: try container.decodeIfPresent(Bool.self, forKey: .warnsBeforeRestEnds) ?? false
         )
+        if version >= 2 {
+            keepsIntervalsPresentation = try container.decode(Bool.self, forKey: .keepsIntervalsPresentation)
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(Self.formatVersion, forKey: .version)
+        try container.encode(keepsIntervalsPresentation ? 2 : 1, forKey: .version)
+        if keepsIntervalsPresentation {
+            try container.encode(true, forKey: .keepsIntervalsPresentation)
+        }
         try container.encode(activity, forKey: .activity)
         try container.encode(warnsBeforeRestEnds, forKey: .warnsBeforeRestEnds)
         try container.encode(blocks, forKey: .blocks)

@@ -21,7 +21,7 @@ The Workout Type made of a Prepare if one is configured, followed by a single Wo
 _Avoid_: Timer, count-up
 
 **Open Rounds**:
-The Workout Type made of a Prepare if one is configured, followed by Rounds of open Work, each followed by a Rest of a set length if one is configured. The Rounds repeat until the Workout is Stopped or, if a number of Rounds is configured, that many times, the last with no Rest, followed by a Cooldown if one is configured.
+The Workout Type made of a Prepare if one is configured, followed by Rounds of open Work, each followed by a timed or open Rest if one is configured. The Rounds repeat until the Workout is Stopped or, if a number of Rounds is configured, that many times, the last with no Rest, followed by a Cooldown if one is configured.
 _Avoid_: Sets, Strength, Lifting, rest timer
 
 **Plan**:

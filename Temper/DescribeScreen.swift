@@ -153,7 +153,7 @@ struct DescribeScreen: View {
                 if let plan, let workout, let board {
                     // The Workout's audio can't share the session with the microphone, so Start waits for listening
                     // to stop.
-                    StartButton(workout: workout, board: board) {
+                    StartButton(estimate: board.describeStartEstimate(for: workout)) {
                         start(workout, plan.activity)
                     }
                     .disabled(isDictating)

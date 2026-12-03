@@ -434,6 +434,34 @@ nonisolated struct RunningLinkTests {
 
     // MARK: The Watch as the remote
 
+    @Test func `Tapping Done on the Watch during Open Rest starts the next Work on the iPhone`() async throws {
+        var settings = WorkoutType.intervals.firstLaunch
+        settings[.prepare] = 0
+        settings[.rounds] = 2
+        settings.restIsOpen = true
+        let workout = WorkoutType.intervals.makeWorkout(from: settings)
+        var link = Link(.intervals, workout)
+        let engine = makeEngine(workout)
+        var snapshots = engine.snapshots.makeAsyncIterator()
+
+        link.started(at: try #require(await engine.start()))
+        link.publish(try #require(await snapshots.next()), at: clock.now)
+        clock.advance(by: .seconds(2))
+        link.watchArrives(at: clock.now)
+        clock.advance(by: .seconds(38))
+        link.publish(try #require(await snapshots.next()), at: clock.now)
+        try #require(link.screens.last == "Rest 1 · done")
+
+        clock.advance(by: .seconds(5))
+        await watchTaps(.done, &link, engine)
+        await engine.refresh()
+        let work = try #require(await snapshots.next())
+        #expect(work.phase?.kind == .work)
+        #expect(work.phase?.round == 2)
+        link.publish(work, at: clock.now)
+        #expect(link.screens.last == "Work 2 · pause")
+    }
+
     @Test func `Open Rounds runs from Start to Stop with only the Watch, and a late tap is refused`() async throws {
         // No Prepare: an open Work from Start, then a 1:00 Rest after each Done.
         let workout = WorkoutType.openRounds.makeWorkout(from: WorkoutType.openRounds.firstLaunch)

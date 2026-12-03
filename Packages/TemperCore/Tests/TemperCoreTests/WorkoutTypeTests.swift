@@ -61,6 +61,20 @@ struct WorkoutTypeTests {
         #expect(WorkoutType.openRounds.firstLaunch.cooldown == .zero)
     }
 
+    @Test(arguments: [1, 2])
+    func `Start only omits the estimate when Open Rest actually runs`(rounds: Int) {
+        var settings = WorkoutType.intervals.firstLaunch
+        settings.rounds = rounds
+        settings.restIsOpen = true
+        let workout = WorkoutType.intervals.makeWorkout(from: settings)
+
+        #expect(workout.startEstimate == (rounds == 1 ? .seconds(110) : nil))
+    }
+
+    @Test func `Stopwatch still starts without an estimate`() {
+        #expect(stopwatch().startEstimate == nil)
+    }
+
     private func openRounds(
         prepare: Duration = .zero, rounds: Int = WorkoutType.roundsUntilStop, rest: Duration,
         cooldown: Duration = .seconds(60)

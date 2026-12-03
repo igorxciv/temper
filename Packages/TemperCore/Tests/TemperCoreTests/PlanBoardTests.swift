@@ -42,6 +42,20 @@ struct PlanBoardTests {
         #expect(PlanBoard(workoutType: .intervals, settings: settings).note == nil)
     }
 
+    @Test(arguments: [WorkoutType.intervals, .openRounds])
+    func `A single Round leaves Open Rest editable but says it won't run`(type: WorkoutType) throws {
+        var settings = type.firstLaunch
+        settings[.rounds] = 1
+        settings.restIsOpen = true
+        let board = PlanBoard(workoutType: type, settings: settings)
+        let rest = try #require(board.allLines.first { $0.kind == .rest })
+
+        #expect(rest.value == .rest)
+        #expect(rest.time == "Open")
+        #expect(rest.caption == "skipped with 1 Round")
+        #expect(rest.spokenText == "Rest, Open, skipped with 1 Round")
+    }
+
     @Test func `A Stopwatch's Work reads as its set length, then until Done`() {
         let board = PlanBoard(workoutType: .stopwatch, settings: WorkoutType.stopwatch.firstLaunch)
         let work = board.allLines[1]
@@ -74,6 +88,18 @@ struct PlanBoardTests {
             board.note
                 == "Tap Done to end each open Work. Rounds repeat until you Stop. "
                 + "Set a number of Rounds to add a Cooldown.")
+    }
+
+    @Test func `Open Rounds shows an editable Rest that reads Open until Done`() throws {
+        var settings = WorkoutType.openRounds.firstLaunch
+        settings.restIsOpen = true
+        let board = PlanBoard(workoutType: .openRounds, settings: settings)
+        let rest = try #require(board.allLines.first { $0.kind == .rest })
+
+        #expect(rest.value == .rest)
+        #expect(rest.time == "Open")
+        #expect(rest.caption == "until Done")
+        #expect(rest.spokenText == "Rest, open until Done")
     }
 
     @Test func `Open Rounds with a number of Rounds shows its Cooldown after them`() {
@@ -126,6 +152,25 @@ struct PlanBoardTests {
         )
         #expect(board.allLines.allSatisfy { $0.value == nil })
         #expect(board.note == "Tap Done to end each open Work. The last Round skips Rest.")
+    }
+
+    @Test(arguments: [Phase.Length.set(.seconds(10)), .open, .runsPast(.seconds(10))])
+    func `Describe omits the estimate for a Rest shown as ending at Done even if it never runs`(length: Phase.Length)
+        throws
+    {
+        let plan = Plan(
+            activity: .highIntensityIntervalTraining,
+            blocks: [
+                .rounds(
+                    .times(1),
+                    [PlannedPhase(kind: .work, duration: .seconds(30)), PlannedPhase(kind: .rest, length: length)])
+            ])
+        let workout = try plan.makeWorkout()
+
+        #expect(workout.startEstimate == .seconds(30))
+        #expect(
+            PlanBoard(plan: plan).describeStartEstimate(for: workout)
+                == (length == .set(.seconds(10)) ? .seconds(30) : nil))
     }
 
     @Test func `VoiceOver reads each line's Phase and length in words`() {

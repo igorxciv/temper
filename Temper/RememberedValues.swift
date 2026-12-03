@@ -189,6 +189,9 @@ final class RememberedValues {
         for value in workoutType.values where settings[value] != oldSettings[value] {
             defaults.set(settings[value], forKey: value.defaultsKey(for: workoutType))
         }
+        if workoutType.offersOpenRest, settings.restIsOpen != oldSettings.restIsOpen {
+            defaults.set(settings.restIsOpen, forKey: Self.openRestKey(for: workoutType))
+        }
     }
 
     /// Writes the whole list and its pick. Lists are short, so there is no partial write.
@@ -199,7 +202,8 @@ final class RememberedValues {
                 id: preset.id.uuidString,
                 name: preset.name,
                 values: Dictionary(
-                    uniqueKeysWithValues: workoutType.values.map { ($0.storedName, preset.settings[$0]) })
+                    uniqueKeysWithValues: workoutType.values.map { ($0.storedName, preset.settings[$0]) }),
+                restIsOpen: workoutType.offersOpenRest ? preset.settings.restIsOpen : nil
             )
         }
         if let data = try? JSONEncoder().encode(stored) {
@@ -209,7 +213,15 @@ final class RememberedValues {
     }
 
     private static func restore(_ workoutType: WorkoutType, from defaults: UserDefaults) -> WorkoutSettings {
-        workoutType.restoredSettings { defaults.object(forKey: $0.defaultsKey(for: workoutType)) as? Int }
+        var settings = workoutType.restoredSettings {
+            defaults.object(forKey: $0.defaultsKey(for: workoutType)) as? Int
+        }
+        settings.restIsOpen = workoutType.offersOpenRest && defaults.bool(forKey: openRestKey(for: workoutType))
+        return settings
+    }
+
+    private static func openRestKey(for workoutType: WorkoutType) -> String {
+        "\(workoutType.rawValue).restIsOpen"
     }
 
     /// Each Preset's values restore as the remembered values do. An entry that can't be read is dropped, and
@@ -220,7 +232,8 @@ final class RememberedValues {
             .flatMap { try? JSONDecoder().decode([LenientStoredPreset].self, from: $0) } ?? []
         let presets = entries.compactMap(\.preset).compactMap { stored -> Preset? in
             guard let id = UUID(uuidString: stored.id) else { return nil }
-            let settings = workoutType.restoredSettings { stored.values[$0.storedName] }
+            var settings = workoutType.restoredSettings { stored.values[$0.storedName] }
+            settings.restIsOpen = workoutType.offersOpenRest && stored.restIsOpen == true
             return Preset(id: id, name: stored.name, settings: settings)
         }
         let pickedID = defaults.string(forKey: pickedPresetKey(for: workoutType)).flatMap(UUID.init(uuidString:))
@@ -273,6 +286,8 @@ private nonisolated struct StoredPreset: Codable {
     var id: String
     var name: String
     var values: [String: Int]
+    /// Missing in older Presets, which always used the numeric Rest.
+    var restIsOpen: Bool?
 }
 
 /// One stored entry, or `nil` if it can't be read, so one bad entry doesn't lose the rest of the list.
