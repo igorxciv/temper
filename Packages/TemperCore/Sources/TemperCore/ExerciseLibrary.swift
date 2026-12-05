@@ -13,7 +13,7 @@ public nonisolated struct ExerciseLibrary: Codable, Equatable, Sendable {
         let all = Lift.catalog + custom
         guard !search.isEmpty else { return all }
         return all.filter {
-            $0.name.localizedCaseInsensitiveContains(search) || $0.equipment.localizedCaseInsensitiveContains(search)
+            $0.name.localizedStandardContains(search) || $0.equipment.localizedStandardContains(search)
         }
     }
 
@@ -36,19 +36,21 @@ public nonisolated struct ExerciseLibrary: Codable, Equatable, Sendable {
     public mutating func saveMax(_ weight: Double, unit: WeightUnit, for id: Lift.ID, on date: Date = .now) {
         guard weight.isFinite, weight > 0, lifts().contains(where: { $0.id == id }) else { return }
         let entry = MaxEntry(id: UUID(), date: date, weight: weight, unit: unit)
-        if let previous = records[id]?.current {
-            records[id]?.earlier.insert(previous, at: 0)
-            records[id]?.current = entry
-        } else {
+        if records[id] == nil {
             records[id] = LiftRecord(current: entry)
+        } else {
+            records[id]?.update(to: entry)
         }
         lastUnit = unit
         select(id)
     }
 
-    public mutating func correctMax(_ entryID: UUID, weight: Double, for id: Lift.ID) {
+    public mutating func correctMax(_ entryID: UUID, weight: Double, unit: WeightUnit, for id: Lift.ID) {
         guard weight.isFinite, weight > 0 else { return }
-        records[id]?.correct(entryID, weight: weight)
+        if let current = records[id]?.current, current.id == entryID, current.unit != unit {
+            lastUnit = unit
+        }
+        records[id]?.correct(entryID, weight: weight, unit: unit)
     }
 
     public mutating func setLookup(percentage: Double, increment: Double?, for id: Lift.ID) {

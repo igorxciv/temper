@@ -1,19 +1,7 @@
 import SwiftUI
 import TemperCore
 
-struct ExercisesLink: View {
-    @Bindable var remembered: RememberedValues
-
-    var body: some View {
-        NavigationLink {
-            ExercisesScreen(library: $remembered.exercises)
-        } label: {
-            Label("Exercises", systemImage: "dumbbell")
-        }
-    }
-}
-
-private struct ExercisesScreen: View {
+struct ExercisesScreen: View {
     @Binding var library: ExerciseLibrary
 
     @State private var query = ""
@@ -26,20 +14,24 @@ private struct ExercisesScreen: View {
         let matches = library.lifts(matching: query)
         List {
             if query.isEmpty && !library.recent.isEmpty {
-                Section("Recent") {
+                Section {
                     ForEach(library.recent) { lift in
-                        liftRow(lift, recent: library.record(for: lift.id))
+                        LiftLink(lift: lift, recent: library.record(for: lift.id), library: $library)
                     }
+                } header: {
+                    Text("Recent").foregroundStyle(colors.secondary)
                 }
                 .listRowBackground(colors.raised)
             }
             ForEach(MuscleGroup.allCases, id: \.self) { group in
                 let lifts = matches.filter { $0.group == group }
                 if !lifts.isEmpty {
-                    Section(group.rawValue) {
+                    Section {
                         ForEach(lifts) { lift in
-                            liftRow(lift, recent: nil)
+                            LiftLink(lift: lift, recent: nil, library: $library)
                         }
+                    } header: {
+                        Text(group.rawValue).foregroundStyle(colors.secondary)
                     }
                     .listRowBackground(colors.raised)
                 }
@@ -70,67 +62,6 @@ private struct ExercisesScreen: View {
         }
         .navigationDestination(item: $selected) { lift in
             LiftScreen(lift: lift, library: $library)
-        }
-    }
-
-    private func liftRow(_ lift: Lift, recent: LiftRecord?) -> some View {
-        let colors = InkColors(contrast: contrast)
-        return NavigationLink {
-            LiftScreen(lift: lift, library: $library)
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(lift.name).foregroundStyle(colors.text)
-                if let recent {
-                    Text(lift.lookupText(recent))
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(colors.secondary)
-                } else if !lift.equipment.isEmpty {
-                    Text(lift.equipment)
-                        .font(.subheadline)
-                        .foregroundStyle(colors.secondary)
-                }
-            }
-        }
-    }
-}
-
-private struct CustomLiftSheet: View {
-    let add: (String, String, LoadBasis) -> Void
-
-    @State private var name = ""
-    @State private var equipment = ""
-    @State private var load = LoadBasis.total
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    var body: some View {
-        let colors = InkColors(contrast: contrast)
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Name", text: $name)
-                    TextField("Equipment (optional)", text: $equipment)
-                    Picker("Weight is", selection: $load) {
-                        ForEach(LoadBasis.allCases, id: \.self) { basis in
-                            Text(basis.rawValue).tag(basis)
-                        }
-                    }
-                }
-                .listRowBackground(colors.raised)
-            }
-            .scrollContentBackground(.hidden)
-            .background(colors.background)
-            .navigationTitle("Custom Exercise")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add", role: .confirm) { add(name, equipment, load) }
-                        .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
         }
     }
 }

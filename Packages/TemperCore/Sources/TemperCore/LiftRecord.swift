@@ -1,35 +1,31 @@
 import Foundation
 
-public nonisolated enum WeightUnit: String, CaseIterable, Codable, Sendable {
-    case lb
-    case kg
-}
-
-public nonisolated struct MaxEntry: Identifiable, Codable, Equatable, Sendable {
-    public let id: UUID
-    public let date: Date
-    public internal(set) var weight: Double
-    public let unit: WeightUnit
-}
-
-public nonisolated struct AvailableWeight: Equatable, Sendable {
-    public let weight: Double
-    public let percentage: Double
-}
-
 public nonisolated struct LiftRecord: Codable, Equatable, Sendable {
-    public internal(set) var current: MaxEntry
+    public private(set) var current: MaxEntry {
+        didSet {
+            if current.unit != oldValue.unit { increment = nil }
+        }
+    }
     public internal(set) var percentage = 75.0
     public internal(set) var increment: Double?
 
-    var earlier: [MaxEntry] = []
+    private var earlier: [MaxEntry] = []
     public var history: [MaxEntry] { [current] + earlier }
 
-    mutating func correct(_ entryID: UUID, weight: Double) {
+    init(current: MaxEntry) {
+        self.current = current
+    }
+
+    mutating func update(to entry: MaxEntry) {
+        earlier.insert(current, at: 0)
+        current = entry
+    }
+
+    mutating func correct(_ entryID: UUID, weight: Double, unit: WeightUnit) {
         if current.id == entryID {
-            current.weight = weight
+            current = current.corrected(weight: weight, unit: unit)
         } else if let index = earlier.firstIndex(where: { $0.id == entryID }) {
-            earlier[index].weight = weight
+            earlier[index] = earlier[index].corrected(weight: weight, unit: unit)
         }
     }
 

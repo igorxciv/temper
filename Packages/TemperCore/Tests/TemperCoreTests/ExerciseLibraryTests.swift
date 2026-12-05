@@ -71,7 +71,7 @@ struct ExerciseLibraryTests {
         #expect(other.alternatives.isEmpty)
     }
 
-    @Test func `Updating the max preserves lookup settings and corrections edit the chosen dated entry`() throws {
+    @Test func `Switching units keeps the percentage and clears the equipment increment`() throws {
         var library = ExerciseLibrary()
         let lift = try #require(library.lifts(matching: "Barbell back squat").first)
         let first = Date(timeIntervalSince1970: 100)
@@ -82,32 +82,60 @@ struct ExerciseLibraryTests {
         library.saveMax(60, unit: .kg, for: lift.id, on: second)
         let current = try #require(library.record(for: lift.id)?.current)
 
-        library.correctMax(original.id, weight: 110, for: lift.id)
+        #expect(library.record(for: lift.id)?.increment == nil)
+        library.setLookup(percentage: 80, increment: 2.5, for: lift.id)
+
+        library.correctMax(original.id, weight: 110, unit: .lb, for: lift.id)
         let corrected = try #require(library.record(for: lift.id))
         #expect(corrected.exactWeight == 48)
         #expect(corrected.history.map(\.weight) == [60, 110])
-        library.correctMax(current.id, weight: 65, for: lift.id)
+        library.correctMax(current.id, weight: 65, unit: .kg, for: lift.id)
         let reopened = try JSONDecoder().decode(ExerciseLibrary.self, from: JSONEncoder().encode(library))
         let record = try #require(reopened.record(for: lift.id))
         #expect(lift.load == .total)
         #expect(record.exactWeight == 52)
-        #expect(record.increment == 5)
+        #expect(record.increment == 2.5)
         #expect(record.history.map(\.id) == [current.id, original.id])
         #expect(record.history.map(\.date) == [second, first])
         #expect(record.history.map(\.unit) == [.kg, .lb])
         #expect(record.history.map(\.weight) == [65, 110])
     }
 
+    @Test func `Correcting units in history changes only the selected entry and its applicable lookup`() throws {
+        var library = ExerciseLibrary()
+        let lift = try #require(library.lifts(matching: "Dumbbell shrug").first)
+        library.saveMax(35, unit: .lb, for: lift.id)
+        library.setLookup(percentage: 75, increment: 5, for: lift.id)
+        library.saveMax(40, unit: .lb, for: lift.id)
+        let history = try #require(library.record(for: lift.id)).history
+
+        library.correctMax(history[1].id, weight: 35, unit: .kg, for: lift.id)
+        let corrected = try #require(library.record(for: lift.id))
+        #expect(corrected.history.map(\.unit) == [.lb, .kg])
+        #expect(corrected.increment == 5)
+        #expect(library.lastUnit == .lb)
+
+        library.correctMax(history[0].id, weight: 42, unit: .kg, for: lift.id)
+        let reopened = try JSONDecoder().decode(ExerciseLibrary.self, from: JSONEncoder().encode(library))
+        let record = try #require(reopened.record(for: lift.id))
+        #expect(record.history.map(\.id) == history.map(\.id))
+        #expect(record.history.map(\.date) == history.map(\.date))
+        #expect(record.history.map(\.unit) == [.kg, .kg])
+        #expect(record.exactWeight == 31.5)
+        #expect(record.increment == nil)
+        #expect(reopened.lastUnit == .kg)
+    }
+
     @Test func `A custom lift can be found and used again with its own max history`() throws {
         var library = ExerciseLibrary()
-        let added = library.addCustom(named: "  Belt squat ", equipment: "Lever", load: .total)
+        let added = library.addCustom(named: "  Développé couché ", equipment: "Lever", load: .total)
         let lift = try #require(added)
         library.saveMax(75, unit: .kg, for: lift.id)
         library.saveMax(80, unit: .kg, for: lift.id)
         let reopened = try JSONDecoder().decode(ExerciseLibrary.self, from: JSONEncoder().encode(library))
 
-        #expect(reopened.lifts(matching: "belt") == [lift])
-        #expect(lift.name == "Belt squat")
+        #expect(reopened.lifts(matching: "developpe") == [lift])
+        #expect(lift.name == "Développé couché")
         #expect(lift.group == .custom)
         #expect(lift.equipment == "Lever")
         #expect(reopened.recent == [lift])

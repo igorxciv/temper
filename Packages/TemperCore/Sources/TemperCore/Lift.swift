@@ -1,19 +1,5 @@
 import Foundation
 
-public nonisolated enum MuscleGroup: String, CaseIterable, Codable, Sendable {
-    case shouldersAndTraps = "Shoulders & traps"
-    case legsAndGlutes = "Legs & glutes"
-    case chest = "Chest"
-    case back = "Back"
-    case arms = "Arms"
-    case custom = "Custom"
-}
-
-public nonisolated enum LoadBasis: String, CaseIterable, Codable, Sendable {
-    case perHand = "per hand"
-    case total
-}
-
 public nonisolated struct Lift: Identifiable, Hashable, Codable, Sendable {
     public let id: String
     public let name: String
