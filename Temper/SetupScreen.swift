@@ -88,6 +88,9 @@ struct SetupScreen: View {
         }
         // And in the toolbar, where the bookmark says Presets exist before the title's chevron is found.
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                ExercisesLink(remembered: remembered)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Presets", systemImage: "bookmark") {
                     presetMenu(presets, settings: settings)

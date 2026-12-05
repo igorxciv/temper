@@ -124,6 +124,9 @@ struct DescribeScreen: View {
         .navigationTitle("Describe")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                ExercisesLink(remembered: remembered)
+            }
             if unavailable == nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

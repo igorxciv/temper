@@ -35,6 +35,14 @@ final class RememberedValues {
     /// reads them.
     private var presetLists: [WorkoutType: PresetList]
 
+    var exercises: ExerciseLibrary {
+        didSet {
+            if exercises != oldValue, let data = try? JSONEncoder().encode(exercises) {
+                defaults.set(data, forKey: Self.exercisesKey)
+            }
+        }
+    }
+
     /// The Workout Type Temper opens on, which is the last one whose tab was selected.
     private(set) var lastUsed: WorkoutType {
         didSet { defaults.set(lastUsed.rawValue, forKey: Self.workoutTypeKey) }
@@ -72,6 +80,7 @@ final class RememberedValues {
     @ObservationIgnored private let defaults: UserDefaults
 
     private static let workoutTypeKey = "workoutType"
+    private static let exercisesKey = "exerciseLibrary"
     private static let descriptionKey = "describe.description"
     private static let describedPlanKey = "describe.plan"
     private static let describedPlanWordsKey = "describe.planWords"
@@ -79,6 +88,10 @@ final class RememberedValues {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        exercises =
+            defaults.data(forKey: Self.exercisesKey).flatMap {
+                try? JSONDecoder().decode(ExerciseLibrary.self, from: $0)
+            } ?? ExerciseLibrary()
         intervals = Self.restore(.intervals, from: defaults)
         stopwatch = Self.restore(.stopwatch, from: defaults)
         openRounds = Self.restore(.openRounds, from: defaults)
