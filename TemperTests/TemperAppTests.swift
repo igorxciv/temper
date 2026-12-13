@@ -177,6 +177,22 @@ private func withThrowawayDefaults(_ body: (UserDefaults) throws -> Void) throws
 }
 
 struct RememberedValuesTests {
+    @Test func `Reopening Exercises shows the shoulder press saved on this iPhone`() throws {
+        try withThrowawayDefaults { defaults in
+            let first = RememberedValues(defaults: defaults)
+            let press = try #require(first.exercises.lifts(matching: "Dumbbell shoulder press").first)
+            first.exercises.saveMax(40, unit: .lb, for: press.id)
+
+            let reopened = RememberedValues(defaults: defaults)
+            #expect(reopened.exercises.recent.first == press)
+            let record = try #require(reopened.exercises.record(for: press.id))
+            #expect(record.percentage == 75)
+            #expect(record.exactWeight == 30)
+            #expect(record.current.unit == .lb)
+            #expect(press.load == .perHand)
+        }
+    }
+
     @Test func `A first launch opens on Intervals, with every type's first-launch values`() throws {
         try withThrowawayDefaults { defaults in
             let remembered = RememberedValues(defaults: defaults)
