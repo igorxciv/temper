@@ -9,11 +9,11 @@ public nonisolated struct ExerciseLibrary: Codable, Equatable, Sendable {
     public init() {}
 
     public func lifts(matching query: String = "") -> [Lift] {
-        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
         let all = Lift.catalog + custom
-        guard !search.isEmpty else { return all }
-        return all.filter {
-            $0.name.localizedStandardContains(search) || $0.equipment.localizedStandardContains(search)
+        guard !terms.isEmpty else { return all }
+        return all.filter { lift in
+            terms.allSatisfy { lift.name.localizedStandardContains($0) || lift.equipment.localizedStandardContains($0) }
         }
     }
 

@@ -6,6 +6,7 @@ struct LiftHistorySection: View {
     let record: LiftRecord
     @Binding var library: ExerciseLibrary
 
+    @Environment(\.locale) private var locale
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -18,8 +19,8 @@ struct LiftHistorySection: View {
                     }
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(lift.weightText(entry.weight, unit: entry.unit)).monospacedDigit()
-                        Text(entry.date.formatted(date: .abbreviated, time: .shortened))
+                        Text(lift.weightText(entry.weight, unit: entry.unit, locale: locale)).monospacedDigit()
+                        Text(entry.date, format: .dateTime.year().month().day().hour().minute())
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(colors.secondary)
                     }

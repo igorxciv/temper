@@ -16,9 +16,12 @@ struct CustomLiftSheet: View {
             Form {
                 Section {
                     TextField("Name", text: $name, prompt: Text("Name").foregroundStyle(colors.secondary))
+                        .accessibilityLabel("Exercise name")
                     TextField(
                         "Equipment (optional)", text: $equipment,
-                        prompt: Text("Equipment (optional)").foregroundStyle(colors.secondary))
+                        prompt: Text("Equipment (optional)").foregroundStyle(colors.secondary)
+                    )
+                    .accessibilityLabel("Equipment (optional)")
                     Picker("Weight is", selection: $load) {
                         ForEach(LoadBasis.allCases, id: \.self) { basis in
                             Text(basis.rawValue).tag(basis)

@@ -3,6 +3,10 @@ import TemperCore
 import Testing
 
 struct ExerciseLibraryTests {
+    private func reopen(_ library: ExerciseLibrary) throws -> ExerciseLibrary {
+        try JSONDecoder().decode(ExerciseLibrary.self, from: JSONEncoder().encode(library))
+    }
+
     @Test func `On first use all muscle groups can be browsed and lifts can be found by name or equipment`() {
         let library = ExerciseLibrary()
 
@@ -13,10 +17,10 @@ struct ExerciseLibraryTests {
                 "Dumbbell shoulder press", "Barbell overhead press", "Machine shoulder press", "Lateral raise",
                 "Dumbbell shrug", "Barbell shrug",
             ])
-        #expect(library.lifts().filter { $0.group == .legsAndGlutes }.count == 9)
-        #expect(library.lifts().filter { $0.group == .chest }.count == 5)
-        #expect(library.lifts().filter { $0.group == .back }.count == 5)
-        #expect(library.lifts().filter { $0.group == .arms }.count == 5)
+        #expect(library.lifts().count(where: { $0.group == .legsAndGlutes }) == 9)
+        #expect(library.lifts().count(where: { $0.group == .chest }) == 5)
+        #expect(library.lifts().count(where: { $0.group == .back }) == 5)
+        #expect(library.lifts().count(where: { $0.group == .arms }) == 5)
         #expect(
             library.lifts(matching: "  SHOULDER PRESS ").map(\.name) == [
                 "Dumbbell shoulder press", "Machine shoulder press",
@@ -29,7 +33,7 @@ struct ExerciseLibraryTests {
         let lift = try #require(library.lifts(matching: "Dumbbell shoulder press").first)
 
         library.saveMax(40, unit: .lb, for: lift.id)
-        let reopened = try JSONDecoder().decode(ExerciseLibrary.self, from: JSONEncoder().encode(library))
+        let reopened = try reopen(library)
 
         #expect(reopened.recent == [lift])
         let recent = try #require(reopened.recent.first)
@@ -53,7 +57,7 @@ struct ExerciseLibraryTests {
         library.setLookup(percentage: 80, increment: 2, for: machine.id)
         library.select(dumbbell.id)
 
-        let reopened = try JSONDecoder().decode(ExerciseLibrary.self, from: JSONEncoder().encode(library))
+        let reopened = try reopen(library)
         #expect(reopened.lastUnit == .kg)
         #expect(reopened.recent == [dumbbell, machine])
         let press = try #require(reopened.record(for: dumbbell.id))
@@ -69,6 +73,24 @@ struct ExerciseLibraryTests {
         #expect(other.increment == 2)
         #expect(other.exactWeight == 48)
         #expect(other.alternatives.isEmpty)
+    }
+
+    @Test func `A target below one increment keeps the exact weight and offers only a positive load`() throws {
+        var library = ExerciseLibrary()
+        let lift = try #require(library.lifts(matching: "Dumbbell shoulder press").first)
+        library.saveMax(5, unit: .lb, for: lift.id)
+        library.setLookup(percentage: 75, increment: 5, for: lift.id)
+
+        let record = try #require(library.record(for: lift.id))
+        #expect(record.exactWeight == 3.75)
+        #expect(record.alternatives.map(\.weight) == [5])
+        #expect(record.alternatives.map(\.percentage) == [100])
+    }
+
+    @Test func `Search matches equipment and lift together in any order`() {
+        let library = ExerciseLibrary()
+        #expect(library.lifts(matching: "barbell squat").map(\.name) == ["Barbell back squat"])
+        #expect(library.lifts(matching: "lateral raise dumbbell").map(\.name) == ["Lateral raise"])
     }
 
     @Test func `Switching units keeps the percentage and clears the equipment increment`() throws {
@@ -90,7 +112,7 @@ struct ExerciseLibraryTests {
         #expect(corrected.exactWeight == 48)
         #expect(corrected.history.map(\.weight) == [60, 110])
         library.correctMax(current.id, weight: 65, unit: .kg, for: lift.id)
-        let reopened = try JSONDecoder().decode(ExerciseLibrary.self, from: JSONEncoder().encode(library))
+        let reopened = try reopen(library)
         let record = try #require(reopened.record(for: lift.id))
         #expect(lift.load == .total)
         #expect(record.exactWeight == 52)
@@ -108,6 +130,7 @@ struct ExerciseLibraryTests {
         library.setLookup(percentage: 75, increment: 5, for: lift.id)
         library.saveMax(40, unit: .lb, for: lift.id)
         let history = try #require(library.record(for: lift.id)).history
+        try #require(history.count == 2)
 
         library.correctMax(history[1].id, weight: 35, unit: .kg, for: lift.id)
         let corrected = try #require(library.record(for: lift.id))
@@ -116,7 +139,7 @@ struct ExerciseLibraryTests {
         #expect(library.lastUnit == .lb)
 
         library.correctMax(history[0].id, weight: 42, unit: .kg, for: lift.id)
-        let reopened = try JSONDecoder().decode(ExerciseLibrary.self, from: JSONEncoder().encode(library))
+        let reopened = try reopen(library)
         let record = try #require(reopened.record(for: lift.id))
         #expect(record.history.map(\.id) == history.map(\.id))
         #expect(record.history.map(\.date) == history.map(\.date))
@@ -132,7 +155,7 @@ struct ExerciseLibraryTests {
         let lift = try #require(added)
         library.saveMax(75, unit: .kg, for: lift.id)
         library.saveMax(80, unit: .kg, for: lift.id)
-        let reopened = try JSONDecoder().decode(ExerciseLibrary.self, from: JSONEncoder().encode(library))
+        let reopened = try reopen(library)
 
         #expect(reopened.lifts(matching: "developpe") == [lift])
         #expect(lift.name == "Développé couché")
@@ -150,7 +173,7 @@ struct ExerciseLibraryTests {
         library.saveMax(80, unit: .kg, for: lift.id)
         library.setLookup(percentage: 90, increment: 5, for: lift.id)
         library.clearRecord(for: lift.id)
-        var reopened = try JSONDecoder().decode(ExerciseLibrary.self, from: JSONEncoder().encode(library))
+        var reopened = try reopen(library)
 
         #expect(reopened.recent.isEmpty)
         #expect(reopened.record(for: lift.id) == nil)

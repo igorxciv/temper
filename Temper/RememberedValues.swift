@@ -35,10 +35,14 @@ final class RememberedValues {
     /// reads them.
     private var presetLists: [WorkoutType: PresetList]
 
+    var exerciseSaveFailed = false
     var exercises: ExerciseLibrary {
         didSet {
-            if exercises != oldValue, let data = try? JSONEncoder().encode(exercises) {
-                defaults.set(data, forKey: Self.exercisesKey)
+            guard exercises != oldValue else { return }
+            do {
+                defaults.set(try JSONEncoder().encode(exercises), forKey: Self.exercisesKey)
+            } catch {
+                exerciseSaveFailed = true
             }
         }
     }

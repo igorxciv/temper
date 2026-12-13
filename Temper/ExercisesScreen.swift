@@ -11,30 +11,29 @@ struct ExercisesScreen: View {
 
     var body: some View {
         let colors = InkColors(contrast: contrast)
-        let matches = library.lifts(matching: query)
+        let matches = Dictionary(grouping: library.lifts(matching: query), by: \.group)
+        let groups = MuscleGroup.allCases.filter { matches[$0] != nil }
+        let recent = query.allSatisfy(\.isWhitespace) ? library.recent : []
         List {
-            if query.isEmpty && !library.recent.isEmpty {
+            if !recent.isEmpty {
                 Section {
-                    ForEach(library.recent) { lift in
-                        LiftLink(lift: lift, recent: library.record(for: lift.id), library: $library)
+                    ForEach(recent) { lift in
+                        LiftLink(lift: lift, library: $library)
                     }
                 } header: {
                     Text("Recent").foregroundStyle(colors.secondary)
                 }
                 .listRowBackground(colors.raised)
             }
-            ForEach(MuscleGroup.allCases, id: \.self) { group in
-                let lifts = matches.filter { $0.group == group }
-                if !lifts.isEmpty {
-                    Section {
-                        ForEach(lifts) { lift in
-                            LiftLink(lift: lift, recent: nil, library: $library)
-                        }
-                    } header: {
-                        Text(group.rawValue).foregroundStyle(colors.secondary)
+            ForEach(groups, id: \.self) { group in
+                Section {
+                    ForEach(matches[group, default: []]) { lift in
+                        LiftLink(lift: lift, library: $library)
                     }
-                    .listRowBackground(colors.raised)
+                } header: {
+                    Text(group.rawValue).foregroundStyle(colors.secondary)
                 }
+                .listRowBackground(colors.raised)
             }
         }
         .overlay {

@@ -3,8 +3,8 @@ import TemperCore
 
 struct LiftLink: View {
     let lift: Lift
-    let recent: LiftRecord?
     @Binding var library: ExerciseLibrary
+    @Environment(\.locale) private var locale
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -13,14 +13,10 @@ struct LiftLink: View {
             LiftScreen(lift: lift, library: $library)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(lift.name).foregroundStyle(colors.text)
-                if let recent {
-                    Text(lift.lookupText(recent))
+                Text(lift.displayName).foregroundStyle(colors.text)
+                if let record = library.record(for: lift.id) {
+                    Text(lift.lookupText(record, locale: locale))
                         .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(colors.secondary)
-                } else if !lift.equipment.isEmpty {
-                    Text(lift.equipment)
-                        .font(.subheadline)
                         .foregroundStyle(colors.secondary)
                 }
             }

@@ -6,8 +6,9 @@ struct LookupEditor: View {
     let record: LiftRecord
     let save: (Double, Double?) -> Void
 
-    @State private var percentage: String
-    @State private var increment: String
+    @State private var percentage: LiftNumberInput
+    @State private var increment: LiftNumberInput
+    @Environment(\.locale) private var locale
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dismiss) private var dismiss
 
@@ -15,19 +16,22 @@ struct LookupEditor: View {
         self.lift = lift
         self.record = record
         self.save = save
-        _percentage = State(initialValue: formattedLiftNumber(record.percentage))
-        _increment = State(initialValue: record.increment.map(formattedLiftNumber) ?? "")
+        _percentage = State(initialValue: .number(record.percentage))
+        _increment = State(initialValue: record.increment.map(LiftNumberInput.number) ?? .empty)
     }
 
     var body: some View {
         let colors = InkColors(contrast: contrast)
-        let percent = positiveLiftNumber(percentage)
-        let step = positiveLiftNumber(increment)
+        let format = LiftNumberFormat(locale: locale)
         Form {
             Section {
-                TextField("Percentage", text: $percentage)
-                    .keyboardType(.decimalPad)
-                    .monospacedDigit()
+                TextField(
+                    "Percentage", value: $percentage, format: format,
+                    prompt: Text("Percentage").foregroundStyle(colors.secondary)
+                )
+                .accessibilityLabel("Percentage of reference max")
+                .keyboardType(.decimalPad)
+                .monospacedDigit()
             } header: {
                 Text("Percentage of reference max").foregroundStyle(colors.secondary)
             }
@@ -35,8 +39,10 @@ struct LookupEditor: View {
 
             Section {
                 TextField(
-                    "Equipment increment", text: $increment, prompt: Text("Optional").foregroundStyle(colors.secondary)
+                    "Equipment increment", value: $increment, format: format,
+                    prompt: Text("Optional").foregroundStyle(colors.secondary)
                 )
+                .accessibilityLabel("Equipment increment (\(record.current.unit.rawValue) \(lift.load.rawValue))")
                 .keyboardType(.decimalPad)
                 .monospacedDigit()
             } header: {
@@ -50,12 +56,12 @@ struct LookupEditor: View {
 
             Section {
                 Button("Save Lookup") {
-                    if let percent {
-                        save(percent, step)
+                    if let percent = percentage.value {
+                        save(percent, increment.value)
                         dismiss()
                     }
                 }
-                .disabled(percent == nil || (!increment.isEmpty && step == nil))
+                .disabled(percentage.value == nil || (increment != .empty && increment.value == nil))
             }
             .listRowBackground(colors.raised)
         }

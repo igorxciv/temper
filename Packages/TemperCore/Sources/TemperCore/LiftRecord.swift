@@ -35,7 +35,7 @@ public nonisolated struct LiftRecord: Codable, Equatable, Sendable {
         let steps = exactWeight / increment
         // A target on a decimal increment can miss the integer by a few floating-point steps.
         guard steps.isFinite, abs(steps - steps.rounded()) > 4 * steps.ulp else { return [] }
-        return [steps.rounded(.down), steps.rounded(.up)].map { step in
+        return [steps.rounded(.down), steps.rounded(.up)].filter { $0 > 0 }.map { step in
             let weight = step * increment
             return AvailableWeight(weight: weight, percentage: weight * 100 / current.weight)
         }

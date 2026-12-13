@@ -6,6 +6,7 @@ struct LiftScreen: View {
     @Binding var library: ExerciseLibrary
 
     @State private var clearing = false
+    @Environment(\.locale) private var locale
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -23,7 +24,7 @@ struct LiftScreen: View {
                         }
                     } label: {
                         LabeledContent {
-                            Text(lift.weightText(record.current.weight, unit: record.current.unit))
+                            Text(lift.weightText(record.current.weight, unit: record.current.unit, locale: locale))
                                 .monospacedDigit()
                                 .foregroundStyle(colors.secondary)
                         } label: {
@@ -40,7 +41,8 @@ struct LiftScreen: View {
                 Section {
                     Button("Clear Record", role: .destructive) { clearing = true }
                         .confirmationDialog(
-                            "Clear the record for \(lift.name)?", isPresented: $clearing, titleVisibility: .visible
+                            "Clear the record for \(lift.displayName)?", isPresented: $clearing,
+                            titleVisibility: .visible
                         ) {
                             Button("Clear Record", role: .destructive) { library.clearRecord(for: lift.id) }
                             Button("Cancel", role: .cancel) {}
@@ -58,7 +60,7 @@ struct LiftScreen: View {
         .scrollContentBackground(.hidden)
         .foregroundStyle(colors.text)
         .background(colors.background)
-        .navigationTitle(lift.name)
+        .navigationTitle(lift.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { library.select(lift.id) }
     }
