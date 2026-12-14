@@ -14,7 +14,7 @@ struct LiftHistorySection: View {
         Section {
             ForEach(record.history) { entry in
                 NavigationLink {
-                    MaxEditor(lift: lift, unit: entry.unit, correcting: entry) { weight, unit in
+                    MaxEditor(lift: lift, entry: entry) { weight, unit in
                         library.correctMax(entry.id, weight: weight, unit: unit, for: lift.id)
                     }
                 } label: {
