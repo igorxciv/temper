@@ -108,7 +108,8 @@ where Instant.Duration == Duration {
             return [.send(.update(state), to: current)] + (hadEnded ? [] : ending(current))
         case .instanceArrived(let instance, let start, let arrival):
             guard let running, belongs(start: start, to: running) else {
-                return [.send(.discard, to: instance)]
+                // Stop through HealthKit too, in case the Watch misses `discard` while connecting.
+                return [.send(.discard, to: instance), .stopActivity(instance)]
             }
             current = instance
             // A Watch the iPhone never asked to open has no window to be in.

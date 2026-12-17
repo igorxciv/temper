@@ -15,8 +15,7 @@ import Foundation
 /// screen right. If nothing comes for ``outOfContactLimit``, the Watch ends its session and goes back to idle. It does
 /// the same when another workout app takes its session over.
 ///
-/// Connecting and a dropout can each last for up to 10 minutes with the iPhone app gone, so both offer End, which ends
-/// the Watch's session and goes back to idle. The iPhone sees the session end, and its Workout runs on.
+/// While connecting or out of contact, End takes the Watch back to idle. The Workout runs on the iPhone.
 ///
 /// A Watch whose session reached the iPhone after the 10 s window is late. It doesn't join the Workout under way: it
 /// ends its session and goes back to idle.
@@ -65,8 +64,8 @@ public nonisolated struct WatchFlow: Equatable, Sendable {
         /// The owner tapped End while the Watch was connecting or out of contact, which may last because the iPhone
         /// app has gone.
         case endTapped
-        /// The time `awaitFirstMessage` gave the iPhone's first message ran out.
-        case firstMessageTimedOut
+        /// The iPhone's first update didn't arrive in time.
+        case firstUpdateTimedOut
         /// The owner tapped the capsule or the secondary page at `date` on the Watch's clock.
         case tapped(WatchCommand, at: Date)
     }
@@ -74,8 +73,8 @@ public nonisolated struct WatchFlow: Equatable, Sendable {
     public enum Effect: Equatable, Sendable {
         /// Start a workout session, and mirror it to the iPhone once it's prepared.
         case startSession
-        /// Report `firstMessageTimedOut` once this long has passed, in place of any earlier wait.
-        case awaitFirstMessage(for: Duration)
+        /// Report `firstUpdateTimedOut` once this long has passed, in place of any earlier wait.
+        case awaitFirstUpdate(for: Duration)
         /// Begin the session's collection at the Workout's Start, so the heart rate it reports spans the Workout.
         case beginCollection(at: Date)
         /// Pause the session, so it stops counting active time and energy.
@@ -102,8 +101,8 @@ public nonisolated struct WatchFlow: Equatable, Sendable {
         case scheduleHaptics([WatchCue])
     }
 
-    /// How long a session waits for the iPhone's first message before it ends without saving.
-    public static var firstMessageTimeout: Duration { .seconds(600) }
+    /// Allow the iPhone's 10 s arrival window plus 5 s for `begin` and the first update to reach the Watch.
+    public static var firstUpdateTimeout: Duration { .seconds(15) }
 
     /// How long a dropout lasts before the Watch ends its session. It's time out of contact, not time since the last
     /// update, so a long open Work can't set it off.
@@ -134,11 +133,11 @@ public nonisolated struct WatchFlow: Equatable, Sendable {
                 return ending
             }
             follow(isPaused: false)
-            return ending + [.startSession, .awaitFirstMessage(for: Self.firstMessageTimeout)]
+            return ending + [.startSession, .awaitFirstUpdate(for: Self.firstUpdateTimeout)]
         case .recovered(let isPaused):
             follow(isPaused: isPaused)
-            // A recovered session has no Workout tied to it either, until the iPhone's fresh `begin`.
-            return [.awaitFirstMessage(for: Self.firstMessageTimeout)]
+            // An existing session gets the full time to reconnect, just as during a dropout.
+            return [.awaitFirstUpdate(for: Self.outOfContactLimit)]
         case .received(let message, let arrival):
             return receive(message, at: arrival)
         case .disconnected(let date):
@@ -154,10 +153,10 @@ public nonisolated struct WatchFlow: Equatable, Sendable {
             lostContact = nil
             leaveRunning()
             return endSession()
-        case .sessionStopped:
-            // The iPhone stops a session tied to a Workout only after sending `end`, which can arrive just after the
-            // stop. So that session waits for it, and only a session tied to nothing ends here.
-            guard workoutID == nil else { return [] }
+        case .sessionStopped, .firstUpdateTimedOut:
+            // `begin` alone leaves the Watch connecting. Only a Watch already showing a Phase waits for `end`.
+            guard screen == .waiting else { return [] }
+            screen = .idle
             return endSession()
         case .sessionEnded:
             // A session tied to a Workout that the Watch didn't end still has what it collected to discard.
@@ -188,12 +187,6 @@ public nonisolated struct WatchFlow: Equatable, Sendable {
             case .idle, .running, .complete, .updateNeeded, .otherWorkout:
                 return []
             }
-        case .firstMessageTimedOut:
-            // A session tied to a Workout has had its first message. One still tied to nothing never began
-            // collection, so it has nothing to save.
-            guard hasSession, workoutID == nil else { return [] }
-            leaveRunning()
-            return endSession()
         case .tapped(let command, let date):
             guard case .running(_, let isConnected) = screen else { return [] }
             return isConnected ? [.send(.tap(command, at: date))] : [.signalRefused(command)]
@@ -209,7 +202,8 @@ public nonisolated struct WatchFlow: Equatable, Sendable {
     }
 
     private mutating func receive(_ message: MessageToWatch, at arrival: Date) -> [Effect] {
-        guard screen != .updateNeeded else { return [] }
+        // Messages already in flight can arrive after the Watch has ended the session.
+        guard hasSession else { return [] }
         // Any message means the iPhone is back.
         return regainContact() + act(on: message, at: arrival)
     }
@@ -234,17 +228,11 @@ public nonisolated struct WatchFlow: Equatable, Sendable {
         case .update(let state):
             guard workoutID != nil else { return [] }
             show(state)
-            guard hasSession else { return [] }
             return followPause(of: state) + hapticEffects(for: state, at: arrival)
         case .refused(let command):
             guard workoutID != nil else { return [] }
             return [.signalRefused(command)]
-        case .end:
-            guard workoutID != nil else { return [] }
-            leaveRunning()
-            return endSession()
-        case .discard:
-            // The session belongs to no running Workout.
+        case .end, .discard:
             leaveRunning()
             return endSession()
         }

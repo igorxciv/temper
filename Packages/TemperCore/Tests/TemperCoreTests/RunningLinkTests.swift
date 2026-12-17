@@ -31,6 +31,7 @@ nonisolated struct RunningLinkTests {
         /// What the Watch showed, each change once.
         var screens: [String] = []
         var isWatchOpening = false
+        var dropsPhoneMessages = false
 
         init(_ workoutType: WorkoutType, _ workout: Workout) {
             self.workoutType = workoutType
@@ -112,6 +113,7 @@ nonisolated struct RunningLinkTests {
                     route(phone.handle(.watchAppRequested(at: date(of: now))))
                     watchHandles(.launched(workoutsAllowed: true))
                 case .send(let message, to: 1):
+                    if dropsPhoneMessages { continue }
                     // Through JSON, as over the session.
                     watchHandles(.received(try! MessageToWatch(json: message.json()), at: arrival))
                 case .stopActivity(1):
@@ -144,8 +146,7 @@ nonisolated struct RunningLinkTests {
                 case .cancelAllHaptics: scheduled = []
                 case .playHaptic(let cue): taps.append(WristTap(cue, at: arrival))
                 case .scheduleHaptics(let cues): scheduled += cues
-                // The iPhone's first message always arrives here, long before the wait runs out.
-                case .awaitFirstMessage: break
+                case .awaitFirstUpdate: break
                 case .startSession, .beginCollection, .pauseSession, .resumeSession, .endWithoutSaving, .send,
                     .signalRefused, .startOutOfContactTimer, .stopOutOfContactTimer:
                     watchEffects.append(effect)
@@ -256,6 +257,25 @@ nonisolated struct RunningLinkTests {
             link.watchEffects == [
                 .startSession, .beginCollection(at: link.epoch), .pauseSession, .resumeSession, .endWithoutSaving,
             ])
+    }
+
+    @Test func `Stop before the Watch connects takes it back to idle even if discard never arrives`() async throws {
+        let workout = WorkoutType.intervals.makeWorkout(from: WorkoutType.intervals.firstLaunch)
+        var link = Link(.intervals, workout)
+        let engine = makeEngine(workout)
+        var snapshots = engine.snapshots.makeAsyncIterator()
+
+        link.started(at: try #require(await engine.start()))
+        link.publish(try #require(await snapshots.next()), at: clock.now)
+        clock.advance(by: .seconds(1))
+        await engine.stop(at: clock.now)
+        link.publish(try #require(await snapshots.next()), at: clock.now)
+        clock.advance(by: .seconds(1))
+        link.dropsPhoneMessages = true
+        link.watchArrives(at: clock.now)
+
+        #expect(link.screens == ["waiting", "idle"])
+        #expect(link.watchEffects == [.startSession, .endWithoutSaving])
     }
 
     @Test func `A Stop in Intervals takes the Watch straight back to idle`() async throws {
