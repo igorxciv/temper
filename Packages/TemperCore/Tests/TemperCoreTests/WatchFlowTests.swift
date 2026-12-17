@@ -43,7 +43,7 @@ nonisolated struct WatchFlowTests {
 
         let effects = flow.handle(.launched(workoutsAllowed: true))
 
-        #expect(effects == [.startSession, .awaitFirstMessage(for: .seconds(600))])
+        #expect(effects == [.startSession, .awaitFirstUpdate(for: .seconds(15))])
         #expect(flow.screen == .waiting)
     }
 
@@ -114,7 +114,7 @@ nonisolated struct WatchFlowTests {
 
         let effects = flow.handle(.launched(workoutsAllowed: true))
 
-        #expect(effects == [.startSession, .awaitFirstMessage(for: .seconds(600))])
+        #expect(effects == [.startSession, .awaitFirstUpdate(for: .seconds(15))])
         #expect(flow.screen == .waiting)
     }
 
@@ -233,13 +233,26 @@ nonisolated struct WatchFlowTests {
         #expect(ending == [.endWithoutSaving])
     }
 
-    @Test func `A session stopping before the iPhone's begin ends without saving`() {
+    @Test(arguments: [false, true])
+    func `Stop while connecting returns to idle even if the final messages never arrive`(receivedBegin: Bool) {
+        var flow = WatchFlow()
+        _ = flow.handle(.launched(workoutsAllowed: true))
+        if receivedBegin { _ = flow.handle(.received(begin, at: now)) }
+
+        #expect(flow.handle(.sessionStopped) == [.endWithoutSaving])
+        #expect(flow.screen == .idle)
+        #expect(flow.handle(.received(begin, at: now)) == [])
+        #expect(flow.handle(.received(.update(.phase(work)), at: now)) == [])
+        #expect(flow.screen == .idle)
+        #expect(flow.handle(.sessionEnded) == [])
+    }
+
+    @Test func `An end received before begin takes the Watch back to idle`() {
         var flow = WatchFlow()
         _ = flow.handle(.launched(workoutsAllowed: true))
 
-        let effects = flow.handle(.sessionStopped)
-
-        #expect(effects == [.endWithoutSaving])
+        #expect(flow.handle(.received(.end, at: now)) == [.endWithoutSaving])
+        #expect(flow.screen == .idle)
     }
 
     @Test func `A session that ends while waiting or running takes the Watch back to idle`() {
@@ -494,7 +507,7 @@ nonisolated struct WatchFlowTests {
         var flow = WatchFlow()
 
         let recovering = flow.handle(.recovered(isPaused: false))
-        #expect(recovering == [.awaitFirstMessage(for: .seconds(600))])
+        #expect(recovering == [.awaitFirstUpdate(for: .seconds(600))])
         #expect(flow.screen == .waiting)
 
         _ = flow.handle(.received(begin, at: later))
@@ -517,7 +530,7 @@ nonisolated struct WatchFlowTests {
 
         let effects = flow.handle(.launched(workoutsAllowed: true))
 
-        #expect(effects == [.endWithoutSaving, .startSession, .awaitFirstMessage(for: .seconds(600))])
+        #expect(effects == [.endWithoutSaving, .startSession, .awaitFirstUpdate(for: .seconds(15))])
         #expect(flow.screen == .waiting)
     }
 
@@ -607,7 +620,6 @@ nonisolated struct WatchFlowTests {
 
     // MARK: End on the Watch
 
-    /// The iPhone may have gone, so the Watch can't wait the whole 10 minutes with nothing to press.
     @Test func `End while connecting ends the session without saving and goes back to idle`() {
         var flow = WatchFlow()
         _ = flow.handle(.launched(workoutsAllowed: true))
@@ -616,7 +628,7 @@ nonisolated struct WatchFlowTests {
 
         #expect(effects == [.endWithoutSaving])
         #expect(flow.screen == .idle)
-        #expect(flow.handle(.firstMessageTimedOut) == [])
+        #expect(flow.handle(.firstUpdateTimedOut) == [])
     }
 
     @Test func `End during a dropout stops the timer, ends the session without saving and goes back to idle`() {
@@ -669,29 +681,24 @@ nonisolated struct WatchFlowTests {
 
     // MARK: The wait for the iPhone
 
-    /// It never began collection.
-    @Test func `With no first message in time, the Watch ends its session without saving and goes back to idle`() {
+    @Test(arguments: [false, true])
+    func `With no first update in time the Watch goes back to idle`(receivedBegin: Bool) {
         var flow = WatchFlow()
         _ = flow.handle(.launched(workoutsAllowed: true))
+        if receivedBegin { _ = flow.handle(.received(begin, at: now)) }
 
-        let effects = flow.handle(.firstMessageTimedOut)
+        let effects = flow.handle(.firstUpdateTimedOut)
 
         #expect(effects == [.endWithoutSaving])
         #expect(flow.screen == .idle)
     }
 
-    /// After `begin` an in-time Watch still shows "Connecting to iPhone", until its first update.
-    @Test func `Once begin has arrived, the wait running out changes nothing`() {
-        var waiting = WatchFlow()
-        _ = waiting.handle(.launched(workoutsAllowed: true))
-        _ = waiting.handle(.received(begin, at: now))
+    @Test func `Once the Watch is running or has arrived late, the wait running out changes nothing`() {
         var running = running()
         var late = late()
 
-        #expect(waiting.handle(.firstMessageTimedOut) == [])
-        #expect(running.handle(.firstMessageTimedOut) == [])
-        #expect(late.handle(.firstMessageTimedOut) == [])
-        #expect(waiting.screen == .waiting)
+        #expect(running.handle(.firstUpdateTimedOut) == [])
+        #expect(late.handle(.firstUpdateTimedOut) == [])
         #expect(running.screen == .running(work, isConnected: true))
         #expect(late.screen == .idle)
     }
@@ -704,8 +711,8 @@ nonisolated struct WatchFlowTests {
         _ = complete.handle(.received(.update(.ended(.total(.seconds(530)))), at: now))
         _ = complete.handle(.received(.end, at: now))
 
-        #expect(discarded.handle(.firstMessageTimedOut) == [])
-        #expect(complete.handle(.firstMessageTimedOut) == [])
+        #expect(discarded.handle(.firstUpdateTimedOut) == [])
+        #expect(complete.handle(.firstUpdateTimedOut) == [])
         #expect(complete.screen == .complete(.total(.seconds(530))))
     }
 

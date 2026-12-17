@@ -49,8 +49,7 @@ final class WatchSession: NSObject {
     @ObservationIgnored private var zoneInputs: WatchHealth.ZoneInputs?
     /// The Workout's Start, from the iPhone's `begin`, which dates the age the Zones use.
     @ObservationIgnored private var workoutStart: Date?
-    /// The wait for the iPhone's first message. The flow ignores one that runs out after the message came.
-    @ObservationIgnored private var firstMessageWait: Task<Void, Never>?
+    @ObservationIgnored private var firstUpdateWait: Task<Void, Never>?
     /// When the session last got anything from the iPhone, read as it arrived.
     @ObservationIgnored private var lastHeard: Date?
     /// Counts the time out of contact during a dropout, for the flow.
@@ -133,13 +132,12 @@ final class WatchSession: NSObject {
         switch effect {
         case .startSession:
             startSession()
-        case .awaitFirstMessage(let duration):
-            firstMessageWait?.cancel()
-            // The session keeps the app running with the wrist down, so the wait runs out on time.
-            firstMessageWait = Task {
+        case .awaitFirstUpdate(let duration):
+            firstUpdateWait?.cancel()
+            firstUpdateWait = Task {
                 try? await Task.sleep(for: duration)
                 guard !Task.isCancelled else { return }
-                apply(.firstMessageTimedOut)
+                apply(.firstUpdateTimedOut)
             }
         case .beginCollection(let start):
             collectionStart = start
@@ -252,6 +250,8 @@ final class WatchSession: NSObject {
     private func prepared(_ session: HKWorkoutSession) {
         Task {
             try? await session.startMirroringToCompanionDevice()
+            // The wait for the first update may have expired while mirroring was starting.
+            guard session === self.session, session.state == .prepared else { return }
             session.startActivity(with: .now)
         }
     }

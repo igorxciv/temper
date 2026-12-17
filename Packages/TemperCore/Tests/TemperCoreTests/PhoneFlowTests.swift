@@ -88,7 +88,7 @@ nonisolated struct PhoneFlowTests {
         let effects = flow.handle(
             .instanceArrived(1, start: start.addingTimeInterval(-0.001), at: start.addingTimeInterval(2)))
 
-        #expect(effects == [.send(.discard, to: 1)])
+        #expect(effects == [.send(.discard, to: 1), .stopActivity(1)])
     }
 
     @Test func `A session arriving with no Workout running is told to end without saving`() {
@@ -96,7 +96,7 @@ nonisolated struct PhoneFlowTests {
 
         let effects = flow.handle(.instanceArrived(1, start: start, at: start))
 
-        #expect(effects == [.send(.discard, to: 1)])
+        #expect(effects == [.send(.discard, to: 1), .stopActivity(1)])
     }
 
     /// `startWatchApp` carries no ID, so only its start date tells the first Workout's session from the second's.
@@ -116,7 +116,7 @@ nonisolated struct PhoneFlowTests {
             .instanceArrived(2, start: next.addingTimeInterval(2), at: next.addingTimeInterval(4)))
         let update = flow.handle(.published(phase(.work, startingAt: 120)))
 
-        #expect(leftover == [.send(.discard, to: 1)])
+        #expect(leftover == [.send(.discard, to: 1), .stopActivity(1)])
         #expect(
             taken == [
                 .send(
@@ -196,7 +196,7 @@ nonisolated struct PhoneFlowTests {
         let effects = flow.handle(
             .instanceArrived(1, start: start.addingTimeInterval(90), at: start.addingTimeInterval(91)))
 
-        #expect(effects == [.send(.discard, to: 1)])
+        #expect(effects == [.send(.discard, to: 1), .stopActivity(1)])
     }
 
     /// On the devices a session reaches the iPhone already running, and HealthKit gives its mirrored copy no start
@@ -215,7 +215,7 @@ nonisolated struct PhoneFlowTests {
 
         let effects = flow.handle(.instanceArrived(1, start: nil, at: start.addingTimeInterval(1)))
 
-        #expect(effects == [.send(.discard, to: 1)])
+        #expect(effects == [.send(.discard, to: 1), .stopActivity(1)])
     }
 
     /// It may have started only after the end, having collected nothing, and the iPhone can't tell.
@@ -227,7 +227,7 @@ nonisolated struct PhoneFlowTests {
 
         let effects = flow.handle(.instanceArrived(1, start: nil, at: start.addingTimeInterval(91)))
 
-        #expect(effects == [.send(.discard, to: 1)])
+        #expect(effects == [.send(.discard, to: 1), .stopActivity(1)])
     }
 
     /// The Watch's session ran through the Workout, so the reconnect is the same session and gets `end`.

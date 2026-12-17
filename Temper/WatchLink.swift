@@ -69,7 +69,7 @@ final class WatchLink: NSObject {
 
     /// The Watch mirrors its session before starting its activity, so a session can arrive not yet started. It then
     /// waits here until it reports running, which dates its start. One that never starts gets nothing, and the Watch
-    /// ends it after its own 10 minutes.
+    /// ends it when the wait for the first update runs out.
     ///
     /// On the devices the session has usually started by the time it arrives, as it has on every reconnect, and its
     /// mirrored copy has no start date. No change of state follows, so the flow takes it with no start.
