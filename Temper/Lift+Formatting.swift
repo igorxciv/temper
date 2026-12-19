@@ -2,6 +2,8 @@ import Foundation
 import TemperCore
 
 extension Lift {
+    var previewName: String { "LiftPreviews/\(group == .custom ? "custom" : id)" }
+
     var displayName: String {
         guard !equipment.isEmpty, !name.localizedStandardContains(equipment) else { return name }
         return "\(name) (\(equipment))"
